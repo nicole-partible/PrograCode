@@ -1,3 +1,5 @@
+import { load, save } from './storage'
+
 /**
  * Remembers how often each shape has been typed, so help can fade as the learner gets it.
  * Seeing the whole shape first, then part of it, then nothing, is what moves it into memory.
@@ -8,7 +10,7 @@ export type Memory = Record<string, number>
 
 export const TIMES_PER_LEVEL = 3
 const REMEMBERED = TIMES_PER_LEVEL * 3
-const KEY = 'progracode.memory'
+const KEY = 'memory'
 
 export function levelOf(memory: Memory, shapeId: string, mode: HelpMode = 'fade'): HelpLevel {
   if (mode === 'always') return 'full'
@@ -35,7 +37,7 @@ export function peekedAt(memory: Memory, shapeId: string): Memory {
 
 export function loadMemory(): Memory {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    const saved: unknown = JSON.parse(load(KEY) ?? '{}')
     if (!saved || typeof saved !== 'object') return {}
     return Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, number] => Number.isFinite(entry[1])))
   } catch {
@@ -44,9 +46,5 @@ export function loadMemory(): Memory {
 }
 
 export function saveMemory(memory: Memory) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(memory))
-  } catch {
-    // Private browsing can refuse storage. The guide still works, it just starts fresh next time.
-  }
+  save(KEY, JSON.stringify(memory))
 }

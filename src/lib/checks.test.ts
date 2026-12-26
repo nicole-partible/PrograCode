@@ -27,6 +27,8 @@ describe('finds a mistake and fixes it', () => {
     ['name = "Ana', '', 'This text never ends', 'name = "Ana"'],
     ['print("hello"', '', 'This ( is never closed', 'print("hello")'],
     ['print(len("a")\nx = 1', '', 'This ( is never closed', 'print(len("a"))\nx = 1'],
+    ['print("hi", x\nif x = 2\n    pass', 'x = 2\n', 'Use == to compare', 'print("hi", x)\nif x == 2:\n    pass'],
+    ['print("hi", x\nif x > 2\n    pass', 'x = 2\n', 'This ( is never closed', 'print("hi", x)\nif x > 2:\n    pass'],
     ['if len("a" > 1:\n    pass', '', 'This ( is never closed', 'if len("a" > 1):\n    pass'],
     ['x = [1, 2)', '', 'This ) has no partner', 'x = [1, 2]'],
     ['print("a"))', '', 'This ) has no partner', 'print("a")'],
@@ -58,6 +60,7 @@ describe('stays quiet about correct code', () => {
   it.each([
     'nums = [\n    1,\n    2,\n]\nprint(nums)',
     'x = [\n    n\n    for n in range(3)\n    if n\n]',
+    'x = 3\ny = (\n    x\n    if x\n    else 2\n)\nprint([\n    n\n    for n in range(9)\n    if n > 2\n    if n < 5\n], y)',
     'print("if x = 1", "a == b # not a comment")  # else if',
     'text = """\nif this\n  is fine (\n"""\nprint(text)',
     'd = {"a": 1}\nfor key, value in d.items():\n    print(key, value)',

@@ -76,6 +76,29 @@ export function check(source: string): Problem[] {
     })
 }
 
+/**
+ * Adds the brackets, quotes and colons a half-typed program is still missing, so it can be read.
+ * `positions` maps each place in the result back to the original.
+ */
+export function complete(source: string): { source: string; positions: number[] } {
+  const positions = Array.from({ length: source.length + 1 }, (_, index) => index)
+  // A missing quote can hide a missing bracket, which can hide a missing colon.
+  for (let round = 0; round < 3; round++) {
+    const problems: Problem[] = []
+    checkLines(source, scan(source, problems), problems)
+    const missing = problems
+      .flatMap((problem) => problem.fix?.edits ?? [])
+      .filter((edit) => edit.from === edit.to && /^[)\]}"':]+$/.test(edit.insert))
+      .sort((a, b) => b.from - a.from)
+    if (!missing.length) break
+    for (const { from, insert } of missing) {
+      source = source.slice(0, from) + insert + source.slice(from)
+      positions.splice(from, 0, ...Array.from(insert, () => positions[from]!))
+    }
+  }
+  return { source, positions }
+}
+
 export function applyEdits(source: string, edits: Edit[]): string {
   return [...edits]
     .sort((a, b) => b.from - a.from)
@@ -222,7 +245,12 @@ function bracketContinues(code: string, following: string[]): boolean {
   if (next === undefined) return false
   if (/[,([{+\-*/=]\s*$/.test(code)) return true
   const word = firstWord(next)
-  if (HEADERS.includes(word)) return !next.trimEnd().endsWith(':')
+  if (HEADERS.includes(word)) {
+    if (next.trimEnd().endsWith(':') || singleEquals(next) >= 0) return false
+    // Inside brackets, only [… for … if …] and (… if … else …) can start a line like this.
+    if (word === 'if') return /\b(for|if)\b/.test(code) || following.slice(0, 4).some((line) => /\belse\b(?!\s*:)/.test(line))
+    return word === 'for' || word === 'else'
+  }
   if (['return', 'import', 'from', 'print', 'break', 'continue', 'pass'].includes(word)) return false
   return !/^\s*[A-Za-z_]\w*\s*[+\-*/]?=[^=]/.test(next)
 }

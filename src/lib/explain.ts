@@ -1,5 +1,6 @@
 import type { SyntaxNode } from '@lezer/common'
 import { parser } from '@lezer/python'
+import { complete } from './checks'
 import type { Concept } from './concepts'
 
 /** A piece of a sentence: plain words, or a bit of the learner's own code. */
@@ -30,8 +31,23 @@ const compareWords: Record<string, string> = {
   '<=': 'is at most',
 }
 
+/** Statements that fit on one line, and the idea each belongs to. */
+const simpleStatements: Record<string, Concept> = {
+  AssignStatement: 'store',
+  UpdateStatement: 'store',
+  ExpressionStatement: 'other',
+  ReturnStatement: 'function',
+  ImportStatement: 'function',
+}
+
 export function explain(source: string): Meaning[] {
-  return new Explainer(source).run()
+  const { source: whole, positions } = complete(source)
+  const restore = (meaning: Meaning): Meaning => ({
+    ...meaning,
+    marks: meaning.marks.map(({ from, to }) => ({ from: positions[from]!, to: positions[to]! })).filter(({ from, to }) => to > from),
+    children: meaning.children.map(restore),
+  })
+  return new Explainer(whole).run().map(restore)
 }
 
 /** Every statement on every line, flattened, so a line number can be looked up. */
@@ -92,16 +108,30 @@ class Explainer {
   }
 
   private unfinished(node: { from: number; to: number }, concept: Concept, marks: Meaning['marks'], children: Meaning[] = []) {
-    return this.make(node, concept, ['This line isn’t finished yet.'], { marks, children, incomplete: true })
+    return this.make(node, concept, ['Python can’t read this line yet.'], { marks, children, incomplete: true })
   }
 
   private statements(parent: SyntaxNode): Meaning[] {
     const out: Meaning[] = []
-    for (const child of childrenOf(parent)) out.push(...this.statement(child))
+    let last: SyntaxNode | null = null
+    for (const child of childrenOf(parent)) {
+      const found = this.statement(child)
+      if (!found.length) continue
+      const between = last && this.source.slice(last.to, child.from)
+      if (last && !/[\n;]/.test(between!) && !this.text(last).endsWith('\n')) {
+        // Two statements squashed onto one line, as in `x = 5 5`, means neither was understood.
+        out.push(this.unfinished(last, out.pop()!.concept, []))
+      } else {
+        out.push(...found)
+        last = child
+      }
+    }
     return out
   }
 
   private statement(node: SyntaxNode): Meaning[] {
+    const simple = simpleStatements[node.name]
+    if (simple && hasError(node)) return [this.unfinished(node, simple, [])]
     switch (node.name) {
       case 'AssignStatement':
         return [this.assign(node)]
@@ -500,6 +530,10 @@ function childrenOf(node: SyntaxNode): SyntaxNode[] {
   const out: SyntaxNode[] = []
   for (let child = node.firstChild; child; child = child.nextSibling) out.push(child)
   return out
+}
+
+function hasError(node: SyntaxNode): boolean {
+  return node.type.isError || childrenOf(node).some(hasError)
 }
 
 function range(node: SyntaxNode) {
