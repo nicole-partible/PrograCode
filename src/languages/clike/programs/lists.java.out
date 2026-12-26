@@ -1,0 +1,19 @@
+[6, 4, 10]
+[4, 6, 10] 3
+100
+0 0 0 
+0 0 7 
+0.0 null
+[4, 99, 8, 1] 4 112
+[5, 8] true 1 false
+[8, 5] 8
+{Gus=3, Jo=2, Nia=3, Ben=3, Lee=3, Hana=4, Kim=3, Dmitri=6, Mona=4, Carla=5, Ana=3, Eve=3, Farah=5, Ivan=4}
+13 null 0 true
+Dmitri -> 6
+Carla -> 5
+Ana -> 13
+Farah -> 5
+Gus,Jo,Nia,Ben,Lee,Hana,Kim,Dmitri,Mona,Carla,Ana,Eve,Farah,Ivan,
+{17=n17, 2=n2, 20=n20, 5=n5, 8=n8, 11=n11, 14=n14}
+6 [n17, n2, n5, n8, n11, n14]
+{a=3, b=1, n=2}
