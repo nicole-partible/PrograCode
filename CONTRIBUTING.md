@@ -53,6 +53,15 @@ feature/*    ●●   ●●   ●●
 
 5. Merge once the checks pass, then delete the branch.
 
+## Adding a language
+
+1. Add its id to `LanguageId` in `src/languages/types.ts`.
+2. Make a folder in `src/languages` with an `index.ts` that exports a `Language`. The comments in `types.ts` say what each part is for.
+3. Add it to the list in `src/languages/index.ts`. The picker shows it from there.
+4. Add it to `src/languages/languages.test.ts`, which checks every guide and example.
+
+A language with `{ }` and `;` can reuse `src/languages/clike`: describe how it differs in `dialects.ts` and `library.ts`. Save the output of its real compiler in `clike/programs`, so the tests can compare.
+
 ## Releasing
 
 Open a pull request from `develop` into `main`. After it merges, tag it:
