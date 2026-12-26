@@ -66,6 +66,26 @@ describe('explaining blocks', () => {
 })
 
 describe('half-typed code', () => {
+  it.each([
+    ['print("hi", i', ['Show `"hi"`, then `i`.']],
+    ['print("hi', ['Show `"hi"`.']],
+    ['if x > 2', ['If `x` is more than `2`, do this:']],
+    ['print("hi", 1\nx = 2', ['Show `"hi"`, then `1`.', 'Make a box called `x` and put `2` in it.']],
+  ])('reads %j as if it were finished', (source, expected) => {
+    expect(sayAll(source)).toEqual(expected)
+  })
+
+  it('only marks letters that are really there', () => {
+    const source = 'for i in range(3'
+    const [loop] = explain(source)
+    expect(loop!.marks.map(({ from, to }) => source.slice(from, to))).toEqual(['for', 'in'])
+  })
+
+  it('does not make up a meaning for a line it can’t read', () => {
+    expect(explain('x = 5 5')[0]).toMatchObject({ incomplete: true })
+    expect(explain('pritn("hi" i) = 2')[0]).toMatchObject({ incomplete: true })
+  })
+
   it.each(['for', 'for i', 'for i in', 'if', 'if x', 'while', 'def', 'def f', 'x =', 'x +=', 'import', 'from x', 'print(', 'try', 'class', 'return', 'if x:\n', '"abc', 'else:', '[', 'a.'])(
     'never throws on %j',
     (source) => {
