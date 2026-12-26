@@ -1,10 +1,4 @@
-export interface Example {
-  id: string
-  title: string
-  code: string
-  /** Answers used when the examples are tested. */
-  answers?: string[]
-}
+import type { Example } from '../types'
 
 export const examples: Example[] = [
   {

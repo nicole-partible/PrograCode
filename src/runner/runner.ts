@@ -1,29 +1,27 @@
 import type { RunResult } from './types'
-import type { FromWorker, ToWorker } from './worker'
+import type { FromWorker, ToWorker } from './messages'
 
 export type RunnerStatus = 'loading' | 'ready' | 'failed'
 
-/** The tracer stops slow programs after 5 seconds. This catches the few things it can't interrupt. */
+/** Programs are stopped after 5 seconds. This catches the few things that can't interrupt. */
 const GIVE_UP_AFTER = 12_000
 
-/** Runs Python in a background worker, so a stuck program can never freeze the page. */
+/** Runs programs in a background worker, so a stuck program can never freeze the page. */
 export class Runner {
   private worker: Worker | null = null
   private ready: Promise<void> | null = null
   private onStatus: (status: RunnerStatus) => void
+  private startWorker: () => Worker
 
-  constructor(onStatus: (status: RunnerStatus) => void) {
+  constructor(startWorker: () => Worker, onStatus: (status: RunnerStatus) => void) {
+    this.startWorker = startWorker
     this.onStatus = onStatus
   }
 
   start(): Promise<void> {
     this.ready ??= new Promise((resolve, reject) => {
       this.onStatus('loading')
-      const worker = new Worker(new URL('./worker.ts', import.meta.url), {
-        type: 'module',
-        // The worker reads this to find the Python files, wherever the app is hosted.
-        name: new URL('pyodide/', document.baseURI).href,
-      })
+      const worker = this.startWorker()
       this.worker = worker
       const fail = (message: string) => {
         if (this.worker !== worker) return
@@ -31,7 +29,7 @@ export class Runner {
         this.stop()
         reject(new Error(message))
       }
-      worker.addEventListener('error', (event) => fail(event.message || 'The Python worker could not start.'))
+      worker.addEventListener('error', (event) => fail(event.message || 'The background worker could not start.'))
       worker.addEventListener('message', ({ data }: MessageEvent<FromWorker>) => {
         if (data.type === 'ready') {
           this.onStatus('ready')
@@ -54,7 +52,7 @@ export class Runner {
       const restart = () => {
         finish()
         this.stop()
-        // Get the next Python ready in the background.
+        // Get the next one ready in the background.
         this.start().catch(() => {})
       }
       const onMessage = ({ data }: MessageEvent<FromWorker>) => {

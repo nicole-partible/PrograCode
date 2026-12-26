@@ -1,35 +1,8 @@
 import type { SyntaxNode } from '@lezer/common'
 import { parser } from '@lezer/python'
+import type { Concept } from '../../lib/concepts'
+import { compareWords, joinSegs, MAX_PREVIEW, type Meaning, type Seg } from '../../lib/meaning'
 import { complete } from './checks'
-import type { Concept } from './concepts'
-
-/** A piece of a sentence: plain words, or a bit of the learner's own code. */
-export type Seg = string | { code: string }
-
-export interface Meaning {
-  concept: Concept
-  /** 1-based lines this statement covers, including everything inside it. */
-  line: number
-  endLine: number
-  text: Seg[]
-  /** Values a loop will go through, when they can be known without running. */
-  preview?: string[]
-  /** Character ranges that show what kind of statement this is. */
-  marks: { from: number; to: number }[]
-  children: Meaning[]
-  incomplete?: boolean
-}
-
-const MAX_PREVIEW = 12
-
-const compareWords: Record<string, string> = {
-  '==': 'is equal to',
-  '!=': 'is not equal to',
-  '>': 'is more than',
-  '<': 'is less than',
-  '>=': 'is at least',
-  '<=': 'is at most',
-}
 
 /** Statements that fit on one line, and the idea each belongs to. */
 const simpleStatements: Record<string, Concept> = {
@@ -48,17 +21,6 @@ export function explain(source: string): Meaning[] {
     children: meaning.children.map(restore),
   })
   return new Explainer(whole).run().map(restore)
-}
-
-/** Every statement on every line, flattened, so a line number can be looked up. */
-export function flatten(meanings: Meaning[]): Meaning[] {
-  return meanings.flatMap((meaning) => [meaning, ...flatten(meaning.children)])
-}
-
-export function conceptsByLine(meanings: Meaning[]): Map<number, Concept> {
-  const map = new Map<number, Concept>()
-  for (const meaning of flatten(meanings)) if (!map.has(meaning.line)) map.set(meaning.line, meaning.concept)
-  return map
 }
 
 class Explainer {
@@ -343,7 +305,7 @@ class Explainer {
     if (!targets.length || !iterable || !body) return this.unfinished(node, 'repeat', marks, inside)
 
     const item = joinSegs(targets.map((target) => [this.code(target)]))
-    const extra = { marks, children: inside }
+    const extra = { marks, children: inside, loop: 'each' as const }
 
     if (iterable.name === 'CallExpression' && this.text(iterable.firstChild!) === 'range') {
       const args = argsOf(iterable)
@@ -384,9 +346,9 @@ class Explainer {
     const inside = body ? this.statements(body) : []
     if (!condition || !body) return this.unfinished(node, 'repeat', marks, inside)
     if (this.text(condition) === 'True') {
-      return this.make(node, 'repeat', ['Repeat forever, until a ', { code: 'break' }, ' stops it:'], { marks, children: inside })
+      return this.make(node, 'repeat', ['Repeat forever, until a ', { code: 'break' }, ' stops it:'], { marks, children: inside, loop: 'while' })
     }
-    return this.make(node, 'repeat', ['Keep repeating while ', ...this.condition(condition), ':'], { marks, children: inside })
+    return this.make(node, 'repeat', ['Keep repeating while ', ...this.condition(condition), ':'], { marks, children: inside, loop: 'while' })
   }
 
   private functionDefinition(node: SyntaxNode): Meaning {
@@ -575,10 +537,6 @@ function mentions(node: SyntaxNode, test: (name: SyntaxNode) => boolean): boolea
 
 function isLogic(node: SyntaxNode) {
   return node.name === 'BinaryExpression' && childrenOf(node).some((child) => ['and', 'or', 'CompareOp', 'in'].includes(child.name))
-}
-
-function joinSegs(groups: Seg[][], separator = ', ', last = separator): Seg[] {
-  return groups.flatMap((group, index) => (index === 0 ? group : [index === groups.length - 1 ? last : separator, ...group]))
 }
 
 function rangeValues(args: number[]) {

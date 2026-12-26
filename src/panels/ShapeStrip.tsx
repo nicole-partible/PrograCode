@@ -12,8 +12,9 @@ interface Props {
 /** A line of code drawn as solid pieces that never change, and holes to fill. */
 export function ShapeStrip({ shape, parts, level = 'full', showHints = false }: Props) {
   const states = parts ?? shape.parts.map((part): PartState => ({ part, status: 'todo', typed: '' }))
+  const length = states.reduce((sum, { part, typed }) => sum + ('slot' in part ? typed || part.slot : part.fixed).length, 0)
   return (
-    <div className={`strip strip-${shape.concept}`}>
+    <div className={`strip strip-${shape.concept}`} data-long={length > 28 || undefined}>
       {states.map(({ part, status, typed }, index) => {
         if ('slot' in part) {
           return (

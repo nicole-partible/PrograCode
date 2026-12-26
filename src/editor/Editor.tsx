@@ -1,14 +1,15 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, type CompletionContext, completionKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { localCompletionSource, pythonLanguage } from '@codemirror/lang-python'
-import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language'
+import { bracketMatching, indentOnInput, indentUnit, syntaxTree } from '@codemirror/language'
 import { setDiagnostics } from '@codemirror/lint'
 import { Compartment, EditorState } from '@codemirror/state'
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
 import { type Ref, useEffect, useImperativeHandle, useRef } from 'react'
-import type { Edit, Problem } from '../lib/checks'
+import type { Language } from '../languages/types'
 import type { HelpLevel } from '../lib/memory'
+import type { Edit, Problem } from '../lib/problems'
 import { guide, helpFor } from './guide'
+import { languageOf } from './language'
 import { highlighter, type RanLine, setRanLine } from './highlighter'
 
 export interface EditorHandle {
@@ -21,6 +22,8 @@ export interface EditorHandle {
 
 interface Props {
   ref: Ref<EditorHandle>
+  /** Fixed for the life of the editor. */
+  language: Language
   initialCode: string
   problems: Problem[]
   ranLine: RanLine | null
@@ -33,19 +36,26 @@ interface Props {
 
 /** Offers names already in the program, which prevents most spelling mistakes. */
 function namesInProgram(context: CompletionContext) {
-  const word = context.matchBefore(/\w+/)
-  if (!word || word.text.length < 2) return null
-  const found = localCompletionSource(context)
-  if (!found || found instanceof Promise) return null
-  const options = found.options.filter((option) => option.label !== word.text && option.label.startsWith(word.text))
-  return options.length ? { from: word.from, options, validFor: undefined } : null
+  const word = context.matchBefore(/[\w$]+/)
+  if (!word || word.text.length < 2 || /^\d/.test(word.text)) return null
+  const { state } = context
+  const tree = syntaxTree(state)
+  const isText = (position: number) => /string|comment/i.test(tree.resolveInner(position, 1).name)
+  if (isText(word.from)) return null
+  const names = new Set<string>()
+  for (const match of state.doc.toString().matchAll(/[A-Za-z_$][\w$]*/g)) {
+    const [name] = match
+    if (match.index !== word.from && name !== word.text && name.startsWith(word.text) && !state.facet(languageOf).keywords.has(name) && !isText(match.index)) names.add(name)
+  }
+  return names.size ? { from: word.from, options: [...names].map((label) => ({ label, type: 'variable' })) } : null
 }
 
-export function Editor({ ref, initialCode, problems, ranLine, help, onChange, onCursorLine, onShapeTyped, onRun }: Props) {
+export function Editor({ ref, language, initialCode, problems, ranLine, help, onChange, onCursorLine, onShapeTyped, onRun }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const helpSlot = useRef(new Compartment())
   const firstCode = useRef(initialCode)
+  const firstLanguage = useRef(language)
   const callbacks = useRef({ onChange, onCursorLine, onShapeTyped, onRun })
 
   useEffect(() => {
@@ -65,7 +75,8 @@ export function Editor({ ref, initialCode, problems, ranLine, help, onChange, on
           drawSelection(),
           indentUnit.of('    '),
           EditorState.tabSize.of(4),
-          pythonLanguage,
+          languageOf.of(firstLanguage.current),
+          firstLanguage.current.editor,
           indentOnInput(),
           bracketMatching(),
           closeBrackets(),
@@ -75,7 +86,7 @@ export function Editor({ ref, initialCode, problems, ranLine, help, onChange, on
           keymap.of([{ key: 'Mod-Enter', preventDefault: true, run: () => (callbacks.current.onRun(), true) }]),
           guide((shapeId) => callbacks.current.onShapeTyped(shapeId)),
           keymap.of([...closeBracketsKeymap, ...completionKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
-          EditorView.contentAttributes.of({ 'aria-label': 'Your Python code', autocapitalize: 'off', spellcheck: 'false' }),
+          EditorView.contentAttributes.of({ 'aria-label': `Your ${firstLanguage.current.name} code`, autocapitalize: 'off', spellcheck: 'false' }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) callbacks.current.onChange(update.state.doc.toString())
             if (update.docChanged || update.selectionSet) {
@@ -139,7 +150,7 @@ export function Editor({ ref, initialCode, problems, ranLine, help, onChange, on
       const indent = /^\s*/.exec(line.text)![0]
       const isEmpty = line.text.trim() === ''
       const from = isEmpty ? line.from : line.to
-      const lead = isEmpty ? indent : `\n${indent}${/:\s*$/.test(line.text) ? '    ' : ''}`
+      const lead = isEmpty ? indent : `\n${indent}${/[:{]\s*$/.test(line.text) ? '    ' : ''}`
       const start = from + lead.length
       editor.dispatch({
         changes: { from, to: line.to, insert: lead + text },

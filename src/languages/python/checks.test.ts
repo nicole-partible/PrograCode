@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyEdits, check } from './checks'
+import { applyEdits } from '../../lib/problems'
+import { check } from './checks'
 
 const titles = (source: string) => check(source).map((problem) => problem.title)
 

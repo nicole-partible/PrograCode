@@ -1,4 +1,4 @@
-import type { Seg } from '../lib/explain'
+import type { Seg } from '../lib/meaning'
 
 /** A sentence that mixes plain words with bits of the learner's code. */
 export function Words({ text }: { text: Seg[] }) {

@@ -1,9 +1,5 @@
-import type { ProgramError } from '../runner/types'
-
-export interface FriendlyError {
-  title: string
-  detail: string
-}
+import type { ProgramError } from '../../runner/types'
+import type { FriendlyError } from '../types'
 
 const typeNames: Record<string, string> = {
   int: 'a number',

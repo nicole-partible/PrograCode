@@ -1,8 +1,6 @@
 import { loadPyodide } from 'pyodide'
+import type { FromWorker, ToWorker } from '../../runner/messages'
 import tracerSource from './tracer.py?raw'
-
-export type ToWorker = { source: string; inputs: string[]; seed: number }
-export type FromWorker = { type: 'ready' } | { type: 'failed'; message: string } | { type: 'result'; json: string }
 
 type Run = (source: string, inputs: string, seed: number) => string
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { check } from './checks'
-import { explain } from './explain'
+import { check } from '../languages/python/checks'
+import { explain } from '../languages/python/explain'
+import { detectShape, shapes } from '../languages/python/shapes'
 import { isRemembered, levelOf, peekedAt, progressOf, typedShape, type Memory } from './memory'
-import { detectShape, matchShape, nextPiece, shapes } from './shapes'
+import { matchShape, nextPiece } from './shapes'
 
 const context = { inFunction: true, afterIf: true }
 const match = (line: string) => matchShape(detectShape(line, context)!, line)

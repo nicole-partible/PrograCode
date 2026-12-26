@@ -1,17 +1,18 @@
 import { type Concept, conceptNames } from '../lib/concepts'
 import { isRemembered, type Memory, progressOf } from '../lib/memory'
-import { type Shape, shapes } from '../lib/shapes'
+import type { Shape } from '../lib/shapes'
 import { ShapeStrip } from './ShapeStrip'
 
 const order: Concept[] = ['store', 'show', 'ask', 'decide', 'repeat', 'function']
 
 interface Props {
+  shapes: Shape[]
   memory: Memory
   onUse: (shape: Shape) => void
 }
 
 /** Every shape in one place, with how well each is remembered. */
-export function SyntaxPanel({ memory, onUse }: Props) {
+export function SyntaxPanel({ shapes, memory, onUse }: Props) {
   const remembered = shapes.filter((shape) => isRemembered(memory, shape.id)).length
   return (
     <div className="syntax">

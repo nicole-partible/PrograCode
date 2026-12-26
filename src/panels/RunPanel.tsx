@@ -1,7 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import type { Concept } from '../lib/concepts'
-import { friendlyError } from '../lib/errors'
-import type { Meaning } from '../lib/explain'
+import type { Language } from '../languages/types'
+import type { Meaning } from '../lib/meaning'
 import { changedNames, narrate } from '../lib/narrate'
 import type { RunnerStatus } from '../runner/runner'
 import type { Frame, RunResult, Step, Value } from '../runner/types'
@@ -11,6 +10,7 @@ import { Words } from './Words'
 export type Speed = 'slow' | 'normal' | 'fast'
 
 interface Props {
+  language: Language
   status: RunnerStatus
   running: boolean
   result: RunResult | null
@@ -18,8 +18,7 @@ interface Props {
   index: number
   playing: boolean
   speed: Speed
-  concepts: Map<number, Concept>
-  meanings: Map<number, Meaning>
+  meaningOf: (step: Step) => Meaning | undefined
   onIndex: (index: number) => void
   onPlaying: (playing: boolean) => void
   onSpeed: (speed: Speed) => void
@@ -28,16 +27,23 @@ interface Props {
 }
 
 export function RunPanel(props: Props) {
-  const { status, running, result, failure } = props
-  if (failure) return <p className="empty">Python couldn’t start. Reload the page to try again. ({failure})</p>
+  const { language, status, running, result, failure } = props
+  if (failure) return <p className="empty">{language.name} couldn’t start. Reload the page to try again. ({failure})</p>
   if (!result) {
-    if (!running) return <p className="empty">Press Run to see what your program shows, or Step through to watch it one line at a time.</p>
-    return <p className="empty">{status === 'ready' ? 'Running…' : 'Getting Python ready. This takes a few seconds the first time.'}</p>
+    if (!running) {
+      return (
+        <div className="empty">
+          <p>Press Run to see what your program shows, or Step through to watch it one line at a time.</p>
+          {language.note && <p>{language.note}</p>}
+        </div>
+      )
+    }
+    return <p className="empty">{status === 'ready' ? 'Running…' : `Getting ${language.name} ready. This can take a few seconds the first time.`}</p>
   }
   return <Finished {...props} result={result} />
 }
 
-function Finished({ running, result, index, playing, speed, concepts, meanings, onIndex, onPlaying, onSpeed, onAnswer, onGoTo }: Props & { result: RunResult }) {
+function Finished({ language, running, result, index, playing, speed, meaningOf, onIndex, onPlaying, onSpeed, onAnswer, onGoTo }: Props & { result: RunResult }) {
   const { steps } = result
   const step = steps[index]
   const atEnd = index >= steps.length - 1
@@ -45,7 +51,7 @@ function Finished({ running, result, index, playing, speed, concepts, meanings, 
     <div className="run">
       {step && (
         <>
-          <Timeline steps={steps} index={index} concepts={concepts} onIndex={onIndex} />
+          <Timeline steps={steps} index={index} meaningOf={meaningOf} onIndex={onIndex} />
           <div className="controls">
             <button onClick={() => onIndex(index - 1)} disabled={index === 0}>
               Back
@@ -66,20 +72,20 @@ function Finished({ running, result, index, playing, speed, concepts, meanings, 
               </select>
             </label>
           </div>
-          <Now step={step} meaning={meanings.get(step.line)} concept={concepts.get(step.line) ?? 'other'} />
+          <Now step={step} meaning={meaningOf(step)} truth={language.truth} />
           <Boxes step={step} before={steps[index - 1]} />
         </>
       )}
-      {(atEnd || !step) && <Ending result={result} onGoTo={onGoTo} />}
+      {(atEnd || !step) && <Ending language={language} result={result} onGoTo={onGoTo} />}
       <Output result={result} shown={step && !atEnd ? step.out : result.output.length} asking={result.status === 'input' && atEnd} running={running} onAnswer={onAnswer} />
     </div>
   )
 }
 
 /** Every step as a coloured slice, so loops show up as repeating patterns. */
-function Timeline({ steps, index, concepts, onIndex }: { steps: Step[]; index: number; concepts: Map<number, Concept>; onIndex: (index: number) => void }) {
+function Timeline({ steps, index, meaningOf, onIndex }: { steps: Step[]; index: number; meaningOf: Props['meaningOf']; onIndex: (index: number) => void }) {
   const stops = steps.map((step, position) => {
-    const concept = step.event === 'line' ? (concepts.get(step.line) ?? 'other') : 'function'
+    const concept = step.event === 'line' ? (meaningOf(step)?.concept ?? 'other') : 'function'
     return `var(--${concept}) ${(position / steps.length) * 100}% ${((position + 1) / steps.length) * 100}%`
   })
   return (
@@ -98,10 +104,10 @@ function Timeline({ steps, index, concepts, onIndex }: { steps: Step[]; index: n
   )
 }
 
-function Now({ step, meaning, concept }: { step: Step; meaning: Meaning | undefined; concept: Concept }) {
-  const { text, stages, items } = narrate(step, meaning)
+function Now({ step, meaning, truth }: { step: Step; meaning: Meaning | undefined; truth: Language['truth'] }) {
+  const { text, stages, items } = narrate(step, meaning, truth)
   return (
-    <section className={`now now-${step.event === 'line' ? concept : 'function'}`} aria-live="polite">
+    <section className={`now now-${step.event === 'line' ? (meaning?.concept ?? 'other') : 'function'}`} aria-live="polite">
       <p className="now-text">
         <span className="now-line">Line {step.line}</span> <Words text={text} />
       </p>
@@ -140,7 +146,7 @@ function Boxes({ step, before }: { step: Step; before: Step | undefined }) {
                 <div key={isChanged ? `${name}:${JSON.stringify(value)}` : name} className="box" data-changed={isChanged || undefined}>
                   <span className="box-name">{name}</span>
                   <Contents value={value} />
-                  {isShared && <span className="box-note">Same {value.type === 'list' ? 'list' : 'thing'} as {owner.split(':')[1]}. Changing one changes both.</span>}
+                  {isShared && <span className="box-note">Same {value.kind === 'list' ? 'list' : 'thing'} as {owner.split(':')[1]}. Changing one changes both.</span>}
                 </div>
               )
             })}
@@ -162,7 +168,19 @@ function sharedOwners(frames: Frame[]) {
   return owners
 }
 
-const kinds: Record<string, string> = { int: 'whole number', float: 'number', str: 'text', bool: 'true or false', NoneType: 'nothing' }
+const kinds: Record<string, string> = {
+  int: 'whole number',
+  long: 'whole number',
+  float: 'number',
+  double: 'number',
+  decimal: 'number',
+  str: 'text',
+  char: 'one letter',
+  bool: 'true or false',
+  NoneType: 'nothing',
+  unset: 'nothing has been put in it yet',
+  pointer: 'points to another box',
+}
 
 function Contents({ value }: { value: Value }) {
   if (value.kind === 'atom') {
@@ -183,6 +201,7 @@ function Contents({ value }: { value: Value }) {
           </span>
         ))}
         {value.more > 0 && <span className="hollow">{value.more} more</span>}
+        {value.unused ? <span className="hollow">{value.unused} unused</span> : null}
       </span>
     )
   }
@@ -200,9 +219,9 @@ function Contents({ value }: { value: Value }) {
   )
 }
 
-function Ending({ result, onGoTo }: { result: RunResult; onGoTo: (line: number) => void }) {
+function Ending({ language, result, onGoTo }: { language: Language; result: RunResult; onGoTo: (line: number) => void }) {
   if (result.error) {
-    const { title, detail } = friendlyError(result.error)
+    const { title, detail } = (result.error.friendly ?? language.explainError(result.error))
     const { line } = result.error
     return (
       <section className="ending ending-problem" role="alert">

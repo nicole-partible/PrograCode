@@ -132,10 +132,12 @@ button.quiet {
 .app {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   height: 100dvh;
 }
 
-.top {
+.brand,
+.tools {
   grid-row: 1;
   display: flex;
   flex-wrap: wrap;
@@ -144,7 +146,11 @@ button.quiet {
   padding: 0.75rem 1.25rem;
 }
 
-.top h1 {
+.tools {
+  padding-left: 0.25rem;
+}
+
+.brand h1 {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -153,7 +159,8 @@ button.quiet {
   letter-spacing: -0.01em;
 }
 
-.top label {
+.brand label,
+.tools label {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -167,6 +174,7 @@ button.quiet {
 
 .notice {
   grid-row: 2;
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -176,6 +184,7 @@ button.quiet {
 
 .work {
   grid-row: 3;
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   gap: 1rem;
@@ -394,9 +403,28 @@ button.line-link:hover:not(:disabled) {
 
 .dock-head {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
   align-items: center;
   justify-content: space-between;
   min-height: 2rem;
+}
+
+.dock-tools {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.dock-mode {
+  min-height: 2rem;
+  padding-block: 0;
+  border-color: transparent;
+  color: var(--ink-soft);
+}
+
+.dock-mode:hover {
+  border-color: var(--rule);
 }
 
 .dock-title {
@@ -551,6 +579,14 @@ button.starter.ink-function:hover {
   font-size: 1.375rem;
 }
 
+.dock .strip[data-long] {
+  font-size: 1.125rem;
+}
+
+.strip[data-long] .strip-hint {
+  max-width: 7.5rem;
+}
+
 .strip-hint {
   max-width: 11rem;
   padding: 0.3rem 0.5rem 0 0.1rem;
@@ -592,6 +628,10 @@ button.starter.ink-function:hover {
   overflow-y: auto;
   padding: 1rem;
   background: var(--paper);
+}
+
+.empty p + p {
+  margin-top: 0.75rem;
 }
 
 .empty {
@@ -925,7 +965,7 @@ button.starter.ink-function:hover {
   overflow-wrap: anywhere;
 }
 
-.atom[data-type='str'] {
+.atom:is([data-type='str'], [data-type='text'], [data-type='char']) {
   color: #0b5a4b;
 }
 
@@ -1104,10 +1144,19 @@ meter {
     height: auto;
   }
 
-  .top,
+  .brand,
+  .tools,
   .work,
   .notice {
     padding-inline: 0.75rem;
+  }
+
+  .brand {
+    padding-bottom: 0.3rem;
+  }
+
+  .tools {
+    padding-top: 0.3rem;
   }
 
   .work {
@@ -1117,6 +1166,10 @@ meter {
   .actions {
     width: 100%;
     margin-left: 0;
+  }
+
+  .dock-mode {
+    min-height: 2.75rem;
   }
 
   .actions button {
