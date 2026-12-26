@@ -388,7 +388,8 @@ function checkNames(source: string, lines: Line[], problems: Problem[]) {
   const tree = parser.parse(source)
   const text = (node: SyntaxNode) => source.slice(node.from, node.to)
   const lineOf = (pos: number) => lines.findLast((line) => line.from <= pos)!.number
-  const defined = new Set<string>()
+  /** Each name, and the first line that gives it a value. */
+  const defined = new Map<string, number>()
   const uses: SyntaxNode[] = []
   const values = new Map<string, SyntaxNode[]>()
   let importsEverything = false
@@ -401,7 +402,7 @@ function checkNames(source: string, lines: Line[], problems: Problem[]) {
       const role = roleOf(node)
       if (role === 'use') uses.push(node)
       else if (role !== 'label') {
-        defined.add(text(node))
+        if (!defined.has(text(node))) defined.set(text(node), lineOf(node.from))
         const list = values.get(text(node)) ?? []
         list.push(role === 'define' ? node : role)
         values.set(text(node), list)
@@ -499,13 +500,14 @@ function checkNames(source: string, lines: Line[], problems: Problem[]) {
   })
 }
 
-function unknownName(node: SyntaxNode, name: string, defined: Set<string>, line: number): Problem {
+function unknownName(node: SyntaxNode, name: string, defined: Map<string, number>, line: number): Problem {
   const base = { from: node.from, to: node.to, line, severity: 'error' as const, unfinished: true }
   const change = (insert: string) => ({ label: `Change to ${insert}`, edits: [{ from: node.from, to: node.to, insert }] })
   const wrong = WRONG_WORDS[name]
   if (wrong) return { ...base, title: `Python spells this ${wrong}`, detail: 'Capital letters matter in Python.', fix: change(wrong) }
 
-  const close = nearest(name, [...defined, ...COMMON])
+  const earlier = [...defined].filter(([, definedAt]) => definedAt < line).map(([other]) => other)
+  const close = nearest(name, [...earlier, ...COMMON])
   if (close) return { ...base, title: `Did you mean ${close}?`, detail: `Nothing is called ${name}, but ${close} is very close.`, fix: change(close) }
 
   const wantsText = node.parent?.name === 'ArgList' || node.parent?.name === 'AssignStatement'
