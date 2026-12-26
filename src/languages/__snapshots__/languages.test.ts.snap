@@ -1,0 +1,225 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`C examples > Add up a list 1`] = `
+"Total: 25
+"
+`;
+
+exports[`C examples > Ask for a name and age 1`] = `
+"What's your name? Ana
+How old are you? 12
+Hi Ana
+Next year you'll be 13
+"
+`;
+
+exports[`C examples > Count down 1`] = `
+"5
+4
+3
+2
+1
+Lift off!
+"
+`;
+
+exports[`C examples > Count the letter a 1`] = `
+"banana has 3 of the letter a
+"
+`;
+
+exports[`C examples > Make your own command 1`] = `
+"72
+"
+`;
+
+exports[`C examples > Pass or try again 1`] = `
+"You passed.
+"
+`;
+
+exports[`C examples > Point to a box 1`] = `
+"score is now 50
+score is now 55
+"
+`;
+
+exports[`C# examples > Add up a list 1`] = `
+"Total: 25
+"
+`;
+
+exports[`C# examples > Ask for a name and age 1`] = `
+"What's your name? Ana
+How old are you? 12
+Hi Ana
+Next year you'll be 13
+"
+`;
+
+exports[`C# examples > Count down 1`] = `
+"5
+4
+3
+2
+1
+Lift off!
+"
+`;
+
+exports[`C# examples > Count letters 1`] = `
+"b: 1
+a: 3
+n: 2
+"
+`;
+
+exports[`C# examples > Make your own command 1`] = `
+"72
+"
+`;
+
+exports[`C# examples > Pass or try again 1`] = `
+"You passed.
+"
+`;
+
+exports[`C# examples > Sort evens from odds 1`] = `
+"2, 4, 6, 8
+1, 3, 5, 7
+"
+`;
+
+exports[`C++ examples > Add up a list 1`] = `
+"Total: 25
+"
+`;
+
+exports[`C++ examples > Ask for a name and age 1`] = `
+"What's your name? Ana
+How old are you? 12
+Hi Ana
+Next year you'll be 13
+"
+`;
+
+exports[`C++ examples > Count down 1`] = `
+"5
+4
+3
+2
+1
+Lift off!
+"
+`;
+
+exports[`C++ examples > Count letters 1`] = `
+"a: 3
+b: 1
+n: 2
+"
+`;
+
+exports[`C++ examples > Make your own command 1`] = `
+"72
+"
+`;
+
+exports[`C++ examples > Pass or try again 1`] = `
+"You passed.
+"
+`;
+
+exports[`C++ examples > Sort evens from odds 1`] = `
+"Evens: 4
+Odds: 4
+"
+`;
+
+exports[`Java examples > Add up a list 1`] = `
+"Total: 25
+"
+`;
+
+exports[`Java examples > Ask for a name and age 1`] = `
+"What's your name? Ana
+How old are you? 12
+Hi Ana
+Next year you'll be 13
+"
+`;
+
+exports[`Java examples > Count down 1`] = `
+"5
+4
+3
+2
+1
+Lift off!
+"
+`;
+
+exports[`Java examples > Count letters 1`] = `
+"{a=3, b=1, n=2}
+"
+`;
+
+exports[`Java examples > Make your own command 1`] = `
+"72
+"
+`;
+
+exports[`Java examples > Pass or try again 1`] = `
+"You passed.
+"
+`;
+
+exports[`Java examples > Sort evens from odds 1`] = `
+"[2, 4, 6, 8]
+[1, 3, 5, 7]
+"
+`;
+
+exports[`JavaScript examples > Add up a list 1`] = `
+"Total: 25
+"
+`;
+
+exports[`JavaScript examples > Ask for a name and age 1`] = `
+"What's your name? Ana
+How old are you? 12
+Hi Ana
+Next year you'll be 13
+"
+`;
+
+exports[`JavaScript examples > Count down 1`] = `
+"5
+4
+3
+2
+1
+Lift off!
+"
+`;
+
+exports[`JavaScript examples > Count letters 1`] = `
+"{ b: 1, a: 3, n: 2 }
+"
+`;
+
+exports[`JavaScript examples > Make your own command 1`] = `
+"72
+"
+`;
+
+exports[`JavaScript examples > Pass or try again 1`] = `
+"You passed.
+"
+`;
+
+exports[`JavaScript examples > Sort evens from odds 1`] = `
+"[ 2, 4, 6, 8 ]
+[ 1, 3, 5, 7 ]
+"
+`;

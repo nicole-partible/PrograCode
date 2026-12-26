@@ -1,0 +1,81 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`retells the examples > Add up a list 1`] = `
+[
+  "Make a box called prices and put a list of 3 things in it. You can change what’s inside, but not swap it.",
+  "Make a box called total and put 0 in it.",
+  "Go through prices one at a time. Each round, price holds the next one.",
+  "Work out total + price, then put the answer back in total.",
+  "Show "Total:", then total.",
+]
+`;
+
+exports[`retells the examples > Ask for a name and age 1`] = `
+[
+  "Ask "What's your name?" and keep the answer in name.",
+  "Ask "How old are you?" and keep the answer in age, as a number.",
+  "Make a box called nextAge that always keeps the same value, and put age + 1 in it.",
+  "Show "Hi", then name.",
+  "Show "Next year you'll be", then nextAge.",
+]
+`;
+
+exports[`retells the examples > Count down 1`] = `
+[
+  "Make a box called count and put 5 in it.",
+  "Keep repeating while count is more than 0:",
+  "Show count.",
+  "Take 1 away from count.",
+  "Show "Lift off!".",
+]
+`;
+
+exports[`retells the examples > Count letters 1`] = `
+[
+  "Make a box called word that always keeps the same value, and put "banana" in it.",
+  "Make a box called counts and put an empty lookup table in it. You can change what’s inside, but not swap it.",
+  "Go through word one at a time. Each round, letter holds the next one.",
+  "If letter is in counts, do this:",
+  "Add 1 to counts[letter].",
+  "If nothing above was true, do this:",
+  "Set counts[letter] to 1.",
+  "Show counts.",
+]
+`;
+
+exports[`retells the examples > Make your own command 1`] = `
+[
+  "Teach JavaScript a new command called area, which is given width and height. It waits until it’s called.",
+  "Make a box called result that always keeps the same value, and put width * height in it.",
+  "Hand back result and leave the function.",
+  "Make a box called room that always keeps the same value, and put the answer from area(4, 3) in it.",
+  "Make a box called garden that always keeps the same value, and put the answer from area(10, 6) in it.",
+  "Show room + garden.",
+]
+`;
+
+exports[`retells the examples > Pass or try again 1`] = `
+[
+  "Make a box called score that always keeps the same value, and put 72 in it.",
+  "If score is at least 90, do this:",
+  "Show "Excellent!".",
+  "Otherwise, if score is at least 60, do this:",
+  "Show "You passed.".",
+  "If nothing above was true, do this:",
+  "Show "Try again.".",
+]
+`;
+
+exports[`retells the examples > Sort evens from odds 1`] = `
+[
+  "Make a box called evens and put an empty list in it. You can change what’s inside, but not swap it.",
+  "Make a box called odds and put an empty list in it. You can change what’s inside, but not swap it.",
+  "Repeat 8 times. Each round, number is the next number.",
+  "If what’s left over from number ÷ 2 is equal to 0, do this:",
+  "Add number to the end of evens.",
+  "If nothing above was true, do this:",
+  "Add number to the end of odds.",
+  "Show evens.",
+  "Show odds.",
+]
+`;
