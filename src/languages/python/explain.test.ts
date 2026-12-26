@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { conceptsByLine, explain, flatten, type Meaning } from './explain'
+import { conceptsByLine, flatten, type Meaning } from '../../lib/meaning'
+import { explain } from './explain'
 
 const say = (meaning: Meaning) => meaning.text.map((seg) => (typeof seg === 'string' ? seg : `\`${seg.code}\``)).join('')
 const sayAll = (source: string) => flatten(explain(source)).map(say)

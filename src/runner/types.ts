@@ -1,6 +1,7 @@
 export type Value =
   | { kind: 'atom'; type: string; text: string }
-  | { kind: 'list'; type: string; items: Value[]; more: number; id: number }
+  /** `unused` counts the places after the end of a text in C, which hold nothing yet. */
+  | { kind: 'list'; type: string; items: Value[]; more: number; unused?: number; id: number }
   | { kind: 'dict' | 'object'; type: string; entries: [string, Value][]; more: number; id: number }
 
 export interface Frame {
@@ -22,14 +23,20 @@ export interface Step {
   expr: string | null
   filled: string | null
   value: string | null
+  /** The variable that `value` went into, when that isn't clear from the line itself. */
+  name?: string
   outcome?: boolean | null
   round?: number
+  /** Where in the code this statement starts, when a line can hold more than one. */
+  at?: number
 }
 
 export interface ProgramError {
   type: string
   message: string
   line: number | null
+  /** Set when whatever ran the program could already explain the problem. */
+  friendly?: { title: string; detail: string }
 }
 
 export interface RunResult {

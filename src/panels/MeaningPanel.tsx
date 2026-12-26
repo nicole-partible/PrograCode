@@ -1,4 +1,4 @@
-import type { Meaning } from '../lib/explain'
+import type { Meaning } from '../lib/meaning'
 import { Words } from './Words'
 
 interface Props {

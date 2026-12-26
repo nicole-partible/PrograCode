@@ -1,8 +1,8 @@
 import { type Extension, Facet, Prec } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
-import { contextAt } from '../lib/context'
 import type { HelpLevel } from '../lib/memory'
-import { detectShape, matchShape, nextPiece, type ShapeMatch } from '../lib/shapes'
+import { matchShape, nextPiece, type ShapeMatch } from '../lib/shapes'
+import { languageOf } from './language'
 
 export const helpFor = Facet.define<(shapeId: string) => HelpLevel, (shapeId: string) => HelpLevel>({
   combine: (values) => values[0] ?? (() => 'none'),
@@ -48,15 +48,16 @@ class GhostWidget extends WidgetType {
   }
 }
 
-function matchAtCursor(view: EditorView): { match: ShapeMatch; atEnd: boolean } | null {
+function matchAtCursor(view: EditorView): { match: ShapeMatch; atEnd: boolean; atBlock: boolean } | null {
   const { state } = view
   const { main } = state.selection
   if (!main.empty) return null
   const line = state.doc.lineAt(main.head)
   const after = state.sliceDoc(main.head, line.to)
-  if (after && !/^[)\]}"':]+$/.test(after)) return null
-  const shape = detectShape(line.text, contextAt(state.doc.toString().split('\n'), line.number - 1))
-  return shape ? { match: matchShape(shape, line.text), atEnd: after === '' } : null
+  if (after && !/^[)\]}"':;]+$/.test(after)) return null
+  const { detectShape, comment } = state.facet(languageOf)
+  const shape = detectShape(state.doc.toString().split('\n'), line.number - 1)
+  return shape ? { match: matchShape(shape, line.text, comment), atEnd: after === '', atBlock: after === '}' } : null
 }
 
 const ghostText = ViewPlugin.fromClass(
@@ -124,7 +125,7 @@ export function guide(onShapeTyped: (shapeId: string) => void): Extension {
           run(view) {
             const { number } = view.state.doc.lineAt(view.state.selection.main.head)
             const found = matchAtCursor(view)
-            if (found?.atEnd && found.match.complete && typedLine === number && helpedLine !== number) onShapeTyped(found.match.shape.id)
+            if ((found?.atEnd || found?.atBlock) && found.match.complete && typedLine === number && helpedLine !== number) onShapeTyped(found.match.shape.id)
             typedLine = 0
             helpedLine = 0
             return false

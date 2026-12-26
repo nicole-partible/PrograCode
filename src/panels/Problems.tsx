@@ -1,4 +1,4 @@
-import type { Problem } from '../lib/checks'
+import type { Problem } from '../lib/problems'
 
 interface Props {
   problems: Problem[]

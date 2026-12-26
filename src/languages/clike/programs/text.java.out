@@ -1,0 +1,26 @@
+Name? Age? Ana 13 1.5 [] hey
+12 o World Hello
+7 -1 true HeLLo, WorLd
+HI! trim|false true
+true true -1
+true
+false
+<a><b><><c>
+<one><two><><three>
+abababx-y-z5
+dlroW ,olleH
+Rex is now 2
+Dog(Rex) 14 2 Rex
+50 true false
+ok 1
+done 1
+caught too big: 2
+done 2
+Index 2 out of bounds for length 2
+java.lang.StringIndexOutOfBoundsException: Index 5 out of bounds for length 3
+For input string: "12a"
+java.lang.ArithmeticException: / by zero
+zero
+one
+greeting
+1 3 4

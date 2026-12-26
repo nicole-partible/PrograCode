@@ -2,7 +2,8 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { type Extension, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
-import { explain, flatten } from '../lib/explain'
+import { flatten } from '../lib/meaning'
+import { languageOf } from './language'
 
 /** Paints the words that give a line its meaning, in that idea's colour. */
 const conceptMarks = ViewPlugin.fromClass(
@@ -14,12 +15,12 @@ const conceptMarks = ViewPlugin.fromClass(
     }
 
     update(update: ViewUpdate) {
-      if (update.docChanged) this.decorations = this.build(update.view)
+      if (update.docChanged || update.startState.facet(languageOf) !== update.state.facet(languageOf)) this.decorations = this.build(update.view)
     }
 
     build(view: EditorView) {
       const builder = new RangeSetBuilder<Decoration>()
-      const marks = flatten(explain(view.state.doc.toString()))
+      const marks = flatten(view.state.facet(languageOf).explain(view.state.doc.toString()))
         .filter((meaning) => meaning.concept !== 'other')
         .flatMap((meaning) => meaning.marks.map((mark) => ({ ...mark, concept: meaning.concept })))
         .sort((a, b) => a.from - b.from || a.to - b.to)

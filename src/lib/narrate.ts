@@ -1,5 +1,5 @@
 import type { Step, Value } from '../runner/types'
-import type { Meaning, Seg } from './explain'
+import type { Meaning, Seg } from './meaning'
 
 export interface Narration {
   text: Seg[]
@@ -9,20 +9,23 @@ export interface Narration {
   items?: { values: string[]; current: number }
 }
 
-export function narrate(step: Step, meaning: Meaning | undefined): Narration {
+export function narrate(step: Step, meaning: Meaning | undefined, truth = { yes: 'True', no: 'False' }): Narration {
   const name = { code: step.func ?? '' }
   if (step.event === 'call') {
     const given = step.frames.at(-1)!.vars.map(([key, value]) => `${key} = ${textOf(value)}`)
     return { text: given.length ? [name, ' starts, with ', { code: given.join(', ') }, '.'] : [name, ' starts.'], stages: [] }
   }
   if (step.event === 'return') {
-    return { text: step.value === 'None' ? [name, ' is finished.'] : [name, ' hands back ', { code: step.value ?? '' }, '.'], stages: [] }
+    if (step.value === null || step.value === 'None') return { text: [name, ' is finished.'], stages: [] }
+    // A one-line function shows its working here, because it has no return line of its own.
+    const work = step.expr === null ? [] : [step.expr, step.filled, step.value].filter((stage) => stage !== null)
+    return { text: [name, ' hands back ', { code: step.value }, '.'], stages: work }
   }
 
   const stages = [step.expr, step.filled].filter((stage) => stage !== null)
   const isLoop = step.round !== undefined
 
-  if (isLoop && meaning && !isWhile(meaning)) {
+  if (isLoop && meaning?.loop === 'each') {
     const items = loopItems(step, meaning)
     if (step.outcome === false) {
       return { text: step.round ? ['Nothing left to go through, so the loop ends.'] : ['There’s nothing to go through, so skip the loop.'], stages: [], items }
@@ -32,9 +35,13 @@ export function narrate(step: Step, meaning: Meaning | undefined): Narration {
   }
 
   if (typeof step.outcome === 'boolean') {
-    const result = step.outcome ? 'True' : 'False'
+    const result = step.outcome ? truth.yes : truth.no
     if (stages.at(-1) !== result) stages.push(result)
     if (isLoop) {
+      if (meaning?.loop === 'count' && step.outcome) {
+        const counter: Seg[] = step.value !== null && step.name ? [' ', { code: step.name }, ' is now ', { code: step.value }, '.'] : []
+        return { text: [`Round ${step.round}.`, ...counter], stages }
+      }
       const text = step.outcome ? `That’s true, so go in for round ${step.round}.` : step.round ? 'That’s no longer true, so the loop ends.' : 'That isn’t true, so skip the loop.'
       return { text: [text], stages }
     }
@@ -43,11 +50,6 @@ export function narrate(step: Step, meaning: Meaning | undefined): Narration {
 
   if (step.value !== null && stages.length && stages.at(-1) !== step.value) stages.push(step.value)
   return { text: meaning?.text ?? ['Run this line.'], stages: stages.length > 1 ? stages : [] }
-}
-
-function isWhile(meaning: Meaning) {
-  const first = meaning.text[0]
-  return typeof first === 'string' && (first.startsWith('Keep repeating') || first.startsWith('Repeat forever'))
 }
 
 function loopItems(step: Step, meaning: Meaning): Narration['items'] {

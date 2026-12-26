@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadPyodide } from 'pyodide'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { friendlyError } from '../lib/errors'
-import type { RunResult, Step, Value } from './types'
+import { friendlyError } from './errors'
+import type { RunResult, Step, Value } from '../../runner/types'
 
 let trace: (source: string, inputs: string, seed: number, maxSteps?: number, seconds?: number) => string
 

@@ -1,8 +1,10 @@
 # PrograCode
 
-A place to write Python for people who learn by seeing. It shows what each line means, what shape it should have, and what it does when it runs.
+A place to write code for people who learn by seeing. It shows what each line means, what shape it should have, and what it does when it runs.
 
-![A Python program with its running step, boxes and output](docs/screenshot.jpg)
+Pick Python, JavaScript, Java, C, C++ or C#.
+
+![A program with its running step, boxes and output](docs/screenshot.jpg)
 
 ## What it does
 
@@ -10,9 +12,21 @@ A place to write Python for people who learn by seeing. It shows what each line 
 - **Shows the shape of each line.** Solid pieces never change, and holes are yours to fill. After you've typed a shape a few times, the pieces start to hide, so you recall them yourself. Peek brings them back.
 - **Uses one colour per idea.** Blue stores, pink shows, teal asks, yellow decides, green repeats, violet is for functions. The colours match in the code, the guide, the explanations and the timeline.
 - **Runs one step at a time.** Watch each box change, see `total + n` become `3 + 4` become `7`, and drag the timeline back to look again.
-- **Catches common mistakes.** Missing colons, `=` instead of `==`, spelling slips, using `input()` as a number. Most have a one-click fix.
+- **Catches common mistakes.** Missing colons and semicolons, `=` instead of `==`, spelling slips, text used as a number, words from another language. Most have a one-click fix.
 
-Python runs inside the browser, using [Pyodide](https://pyodide.org). There is no server, and code never leaves the learner's computer.
+Each language keeps its own code, examples and guide.
+
+## How each language runs
+
+Everything runs inside the browser. There is no server, and code never leaves the learner's computer.
+
+| Language | What runs it |
+| --- | --- |
+| Python | Real Python, using [Pyodide](https://pyodide.org) |
+| JavaScript | The browser's own JavaScript, without a web page around it |
+| Java, C, C++, C# | A small engine written for PrograCode. It covers what beginners use, not the whole language. |
+
+The tests compare the engine's output with output saved from `javac`, `gcc`, `g++` and `dotnet`.
 
 ## Run it
 
@@ -28,7 +42,7 @@ Then open http://localhost:5173.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Starts the app and reloads as you edit |
-| `npm test` | Runs the tests, including real Python programs |
+| `npm test` | Runs the tests, including real Python and JavaScript programs |
 | `npm run lint` | Checks code style |
 | `npm run typecheck` | Checks types |
 | `npm run build` | Builds the finished site into `dist` |
@@ -37,19 +51,23 @@ Then open http://localhost:5173.
 
 ```
 src/
-  App.tsx       puts the pieces together
+  App.tsx       the header and the language picker
+  Workspace.tsx puts the editor and panels together for one language
   editor/       the code editor, its highlighter and the text after the cursor
   panels/       what you see beside and below the editor
-  lib/          the thinking: explanations, shapes, mistakes, memory
-  runner/       runs Python in the background and records each step
+  languages/    one folder per language: explanations, shapes, mistakes, examples, how it runs
+  lib/          what every language shares, such as matching shapes and remembering progress
+  runner/       runs programs in the background and records each step
 ```
 
 Good places to start:
 
-- Change an explanation: `src/lib/explain.ts`
-- Add a syntax shape: `src/lib/shapes.ts`
-- Catch another mistake: `src/lib/checks.ts`
-- Add an example: `src/lib/examples.ts`
+- Change an explanation: `explain.ts` in the language's folder
+- Add a syntax shape: `shapes.ts`
+- Catch another mistake: `checks.ts`
+- Add an example: `examples.ts`
+
+Java, C, C++ and C# share the first three, in `src/languages/clike`. To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-language).
 
 ## Keyboard
 
@@ -59,10 +77,11 @@ Good places to start:
 
 ## Known limits
 
-- Python only, for now.
+- Java, C, C++ and C# cover the beginner parts: values, text, lists, lookup tables, ifs, loops, functions and simple classes. Inheritance, lambdas, templates, `#define` and `malloc` don't work yet.
+- JavaScript has no web page, so `document` and buttons aren't there.
 - The first 1,000 steps of a program can be replayed. Longer programs still finish.
 - Programs stop after 5 seconds, so endless loops can't freeze the page.
-- Toolkits that come with Python work, like `random` and `math`. Ones you'd install, like `numpy`, don't.
+- In Python, toolkits that come with it work, like `random` and `math`. Ones you'd install, like `numpy`, don't.
 
 ## Working on it
 

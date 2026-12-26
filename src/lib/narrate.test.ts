@@ -3,10 +3,11 @@ import { fileURLToPath } from 'node:url'
 import { loadPyodide } from 'pyodide'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { RunResult } from '../runner/types'
-import { check } from './checks'
-import { contextAt } from './context'
-import { examples } from './examples'
-import { explain, flatten, type Seg } from './explain'
+import { check } from '../languages/python/checks'
+import { contextAt } from '../languages/python/context'
+import { examples } from '../languages/python/examples'
+import { explain } from '../languages/python/explain'
+import { flatten, type Seg } from './meaning'
 import { changedNames, narrate } from './narrate'
 
 let trace: (source: string, inputs: string, seed: number) => string
@@ -14,7 +15,7 @@ let trace: (source: string, inputs: string, seed: number) => string
 beforeAll(async () => {
   const python = await loadPyodide()
   const space = python.globals.get('dict')()
-  python.runPython(readFileSync(fileURLToPath(new URL('../runner/tracer.py', import.meta.url)), 'utf8'), { globals: space })
+  python.runPython(readFileSync(fileURLToPath(new URL('../languages/python/tracer.py', import.meta.url)), 'utf8'), { globals: space })
   trace = space.get('run')
 }, 60_000)
 
