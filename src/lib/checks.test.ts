@@ -50,6 +50,10 @@ describe('finds a mistake and fixes it', () => {
   })
 })
 
+it('does not suggest a loop’s own name for the list it goes through', () => {
+  expect(titles('for fruit in fruits:\n    print(fruit)')).toEqual(['Python doesn’t know fruits'])
+})
+
 describe('stays quiet about correct code', () => {
   it.each([
     'nums = [\n    1,\n    2,\n]\nprint(nums)',
