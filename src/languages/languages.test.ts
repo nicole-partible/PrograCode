@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { flatten } from '../lib/meaning'
 import { matchShape } from '../lib/shapes'
 import { c } from './c'
 import { cpp } from './cpp'
@@ -6,6 +7,8 @@ import { csharp } from './csharp'
 import { java } from './java'
 import { javascript } from './javascript'
 import { runProgram as runJavaScript } from './javascript/run'
+import { python } from './python'
+import type { Language } from './types'
 import { type Dialect, dialects } from './clike/dialects'
 import { runProgram } from './clike/run'
 
@@ -121,5 +124,35 @@ describe('what is left to type', () => {
     [csharp, 'Something.Else();'],
   ] as [(typeof all)[number], string][])('stays quiet for %#: %s', (language, line) => {
     expect(rest(language, line)).toBeNull()
+  })
+})
+
+describe.each([python, ...all].map((language) => [language.name, language] as const))('typing in %s', (_, language: Language) => {
+  /** Everything the page works out from the code after a key is pressed. */
+  const press = (code: string, line: number) => {
+    const marks = flatten(language.explain(code)).flatMap((meaning) => meaning.marks)
+    if (marks.some(({ to }) => to > code.length)) throw new Error('This marks text that isn’t there')
+    const lines = code.split('\n')
+    const shape = language.detectShape(lines, line)
+    if (shape) matchShape(shape, lines[line]!, language.comment)
+  }
+
+  it('can start with any key, on an empty page or inside a program', () => {
+    const lines = language.examples[0]!.code.split('\n')
+    const middle = Math.floor(lines.length / 2)
+    const keys = [...Array.from({ length: 95 }, (_, index) => String.fromCharCode(32 + index)), '\t', 'é', '“', '😀']
+    for (const key of keys) {
+      const program = [...lines.slice(0, middle), key, ...lines.slice(middle)].join('\n')
+      expect(() => press(key, 0), key).not.toThrow()
+      expect(() => press(program, middle), key).not.toThrow()
+      expect(() => language.check(key), key).not.toThrow()
+    }
+  })
+
+  it.each(language.examples.map(({ title, code }) => [title, code] as const))('can write “%s” letter by letter', (_, code) => {
+    for (let end = 1; end <= code.length; end++) {
+      const typed = code.slice(0, end)
+      expect(() => press(typed, typed.split('\n').length - 1), typed).not.toThrow()
+    }
   })
 })

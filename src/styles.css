@@ -1,6 +1,6 @@
 /*
-  Study notes, not a dark terminal: dark ink on white paper, with one highlighter
-  colour per idea. The same colour means the same idea in every panel.
+  Study notes, not a terminal: dark ink on white paper, with one highlighter colour
+  per idea. The same colour means the same idea in every panel, by day and by night.
 */
 :root {
   color-scheme: light;
@@ -10,8 +10,14 @@
   --shade: #eff3f9;
   --rule: #bcc7da;
   --ink: #1d2440;
+  --ink-hover: #323c63;
   --ink-soft: #525c7a;
+  --ink-faint: #6b7694;
+  --ink-waiting: #4a5371;
+  --ink-text: #0b5a4b;
+  --tint: rgb(29 36 64 / 0.09);
   --red: #b3123a;
+  --red-rule: #f3b6c4;
   --red-wash: #ffe3e9;
 
   --store: #a9d6ff;
@@ -24,6 +30,34 @@
 
   --words: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
   --code: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+}
+
+/* Night: the same notes on dark paper. Highlighters turn into gel pens, so light ink reads well on them. */
+:root[data-look='night'] {
+  color-scheme: dark;
+
+  --desk: #0e1430;
+  --paper: #182044;
+  --shade: #232d5a;
+  --rule: #4a5784;
+  --ink: #eef1fb;
+  --ink-hover: #cbd3ee;
+  --ink-soft: #aeb8da;
+  --ink-faint: #8f9ac2;
+  --ink-waiting: #d8def4;
+  --ink-text: #86e0c5;
+  --tint: rgb(238 241 251 / 0.14);
+  --red: #ff9fb2;
+  --red-rule: #7c3a57;
+  --red-wash: #4d1d35;
+
+  --store: #1d5c99;
+  --show: #96336a;
+  --ask: #0f6d63;
+  --decide: #7c5a00;
+  --repeat: #2f6f1d;
+  --function: #5e46ab;
+  --other: #3a4674;
 }
 
 *,
@@ -111,7 +145,7 @@ button.primary {
 }
 
 button.primary:hover:not(:disabled) {
-  background: #323c63;
+  background: var(--ink-hover);
 }
 
 button.primary:disabled {
@@ -132,7 +166,7 @@ button.quiet {
 .app {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   height: 100dvh;
 }
 
@@ -170,6 +204,30 @@ button.quiet {
   display: flex;
   gap: 0.6rem;
   margin-left: auto;
+}
+
+.look {
+  grid-row: 1;
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 1.25rem 0.75rem 0;
+}
+
+.look svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+}
+
+.look[aria-pressed='true'] svg {
+  fill: var(--ink);
+}
+
+.tools {
+  padding-right: 0.6rem;
 }
 
 .notice {
@@ -282,7 +340,7 @@ button.quiet {
 }
 
 .tok-text {
-  color: #0b5a4b;
+  color: var(--ink-text);
 }
 
 .tok-note {
@@ -291,7 +349,7 @@ button.quiet {
 }
 
 .ghost {
-  color: #6b7694;
+  color: var(--ink-faint);
   pointer-events: none;
 }
 
@@ -329,6 +387,17 @@ button.quiet {
   background: var(--ink-soft);
 }
 
+/* The editor’s own colours for these are made for white paper. */
+:root[data-look='night'] .editor .cm-editor .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: #40508f;
+}
+
+:root[data-look='night'] .editor .cm-lintRange-error {
+  background-image: none;
+  text-decoration: underline wavy 1.5px var(--red);
+  text-underline-offset: 0.25em;
+}
+
 .editor .cm-tooltip {
   border: 1.5px solid var(--ink);
   border-radius: 4px;
@@ -363,7 +432,7 @@ button.quiet {
 }
 
 .problems li + li {
-  border-top: 1px solid #f3b6c4;
+  border-top: 1px solid var(--red-rule);
 }
 
 .problems p {
@@ -541,12 +610,12 @@ button.starter.ink-function:hover {
 
 .solid[data-status='todo'],
 .solid[data-status='active'] {
-  color: #4a5371;
+  color: var(--ink-waiting);
   font-weight: 500;
 }
 
 .solid[data-hidden] {
-  color: #4a5371;
+  color: var(--ink-waiting);
 }
 
 .solid[data-status='wrong'] {
@@ -610,7 +679,7 @@ button.starter.ink-function:hover {
 }
 
 .tabs button:hover {
-  background: #e6ecf5;
+  background: color-mix(in srgb, var(--paper) 35%, var(--desk));
 }
 
 .tabs button[aria-selected='true'] {
@@ -704,7 +773,7 @@ button.starter.ink-function:hover {
 .dock-note code {
   padding: 0.05em 0.3em;
   border-radius: 3px;
-  background: rgb(29 36 64 / 0.09);
+  background: var(--tint);
   font-size: 0.95em;
   overflow-wrap: anywhere;
 }
@@ -966,7 +1035,7 @@ button.starter.ink-function:hover {
 }
 
 .atom:is([data-type='str'], [data-type='text'], [data-type='char']) {
-  color: #0b5a4b;
+  color: var(--ink-text);
 }
 
 .row {
@@ -1136,12 +1205,305 @@ meter {
   height: 0.75rem;
 }
 
+/* Animation: ink lines, with highlighter laid down a little beside them */
+
+.stage {
+  margin-bottom: 2rem;
+}
+
+.stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+.stage-head h3 {
+  font-size: 1.3125rem;
+}
+
+.stage-head p {
+  color: var(--ink-soft);
+}
+
+.stage-head button {
+  margin-left: auto;
+}
+
+/* The pieces that aren’t being talked about step back. */
+.strip[data-lit] .strip-part {
+  opacity: 0.55;
+}
+
+.strip[data-lit] .strip-part[data-lit] {
+  opacity: 1;
+}
+
+.strip[data-lit] .strip-part[data-lit] .piece {
+  text-decoration: underline 2.5px;
+  text-underline-offset: 0.3em;
+}
+
+.drawing {
+  --pen: var(--other);
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: var(--paper) radial-gradient(var(--rule) 1px, transparent 1.4px) 0 0 / 1.25rem 1.25rem;
+}
+
+.drawing-store {
+  --pen: var(--store);
+}
+.drawing-show {
+  --pen: var(--show);
+}
+.drawing-ask {
+  --pen: var(--ask);
+}
+.drawing-decide {
+  --pen: var(--decide);
+}
+.drawing-repeat {
+  --pen: var(--repeat);
+}
+.drawing-function {
+  --pen: var(--function);
+}
+
+.stage .drawing {
+  margin-top: 0.75rem;
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+}
+
+.pen-paper {
+  fill: var(--paper);
+}
+
+.pen-inside {
+  fill: color-mix(in srgb, var(--rule) 60%, var(--paper));
+}
+
+.pen-wash {
+  fill: transparent;
+  transition: fill 300ms;
+}
+
+.pen-wash[data-tone='pen'] {
+  fill: var(--pen);
+}
+
+.pen-wash[data-tone='soft'] {
+  fill: var(--shade);
+}
+
+.pen-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pen-thin {
+  stroke-width: 1.75;
+}
+
+.pen-open {
+  stroke: var(--ink-soft);
+  stroke-dasharray: 6 6;
+}
+
+.pen-cable {
+  stroke-width: 3;
+}
+
+.pen-no,
+.pen-circled {
+  stroke: var(--red);
+  stroke-width: 3;
+}
+
+.pen-grid {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.pen-scribble {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke 300ms;
+}
+
+.pen-scribble[data-lit] {
+  stroke: var(--ink-soft);
+}
+
+.pen-code {
+  fill: var(--ink);
+  font-family: var(--code);
+  font-weight: 500;
+}
+
+.pen-code[data-soft] {
+  fill: var(--ink-soft);
+}
+
+.pen-note {
+  fill: var(--ink-soft);
+  font-size: 15px;
+}
+
+/* Lines that draw themselves */
+.pen-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 500ms ease-out,
+    opacity 80ms;
+}
+
+.pen-stroke[data-drawn] {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+.road {
+  fill: none;
+  stroke: color-mix(in srgb, var(--rule) 55%, var(--paper));
+  stroke-width: 15;
+  stroke-linejoin: round;
+}
+
+.move,
+.toss-across,
+.toss-down {
+  transition:
+    transform 700ms cubic-bezier(0.35, 0, 0.2, 1),
+    opacity 280ms;
+}
+
+/* Up and over: it dips the other way first, and only then drops. */
+.toss-across {
+  transition-timing-function: cubic-bezier(0.4, 0.1, 0.5, 1), ease;
+}
+
+.toss-down {
+  transition-timing-function: cubic-bezier(0.5, -0.55, 0.6, 1), ease;
+}
+
+.marble {
+  offset-rotate: 0deg;
+  transition-property: offset-distance, opacity;
+  transition-timing-function: cubic-bezier(0.45, 0, 0.35, 1);
+}
+
+.is-still * {
+  transition: none;
+}
+
+.caption {
+  display: grid;
+  margin-block: 0.85rem 0.9rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+.caption p {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.caption p[data-on] {
+  visibility: visible;
+}
+
+/* A picked drawing scrolls into view with some room above it. */
+.animation {
+  scroll-margin-top: 1.25rem;
+}
+
+.gallery > p {
+  margin-block: 0.15rem 1rem;
+  color: var(--ink-soft);
+}
+
+.gallery h4 {
+  display: inline-block;
+  margin-bottom: 0.6rem;
+  padding: 0.1rem 0.45rem;
+}
+
+.gallery ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--rule);
+  background: var(--paper);
+  line-height: 1.3;
+  text-align: left;
+}
+
+.gallery button:hover {
+  border-color: var(--ink);
+}
+
+.gallery button[aria-current] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.gallery button span {
+  display: block;
+  padding: 0.45rem 0.6rem 0.55rem;
+  border-top: 1.5px solid var(--rule);
+}
+
+@media (max-width: 1200px) {
+  .look span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* Small screens: write on top, see below */
 
 @media (max-width: 860px) {
   .app {
+    position: relative;
     display: block;
     height: auto;
+  }
+
+  .look {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    justify-content: center;
+    margin: 0.5rem 0.75rem;
+    padding: 0;
   }
 
   .brand,
@@ -1152,6 +1514,7 @@ meter {
   }
 
   .brand {
+    padding-right: 4.25rem;
     padding-bottom: 0.3rem;
   }
 
@@ -1191,6 +1554,12 @@ meter {
     overflow: visible;
   }
 
+  .tabs button {
+    flex: 1 1 auto;
+    padding-inline: 0.4rem;
+    line-height: 1.2;
+  }
+
   .problems li {
     flex-wrap: wrap;
   }
@@ -1202,6 +1571,10 @@ meter {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .drawing * {
+    transition: none !important;
+  }
+
   .box[data-changed] > :nth-child(2) {
     animation: none;
   }

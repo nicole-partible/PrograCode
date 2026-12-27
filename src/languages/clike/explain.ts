@@ -560,12 +560,13 @@ class Explainer {
 
   private switchBlock(node: Statement & { type: 'SwitchStatement' }): Meaning {
     this.inside.push('switch')
-    const children = node.cases.map((part) => {
+    const children = node.cases.flatMap((part) => {
+      const inside = this.statements(part.consequent)
+      // Something typed before the first case, which may be the start of the word “case” itself.
+      if (!part.test && !this.source.startsWith('default', part.start)) return inside
       const marks = [this.word(part, part.test ? 4 : 7)]
-      return this.make(part, 'decide', part.test ? ['If it’s ', ...this.say(part.test), ', do this:'] : ['If nothing matched, do this:'], {
-        marks,
-        children: this.statements(part.consequent),
-      })
+      if (this.isMissing(part.test)) return this.unfinished(part, 'decide', { marks, children: inside })
+      return this.make(part, 'decide', part.test ? ['If it’s ', ...this.say(part.test), ', do this:'] : ['If nothing matched, do this:'], { marks, children: inside })
     })
     this.inside.pop()
     const marks = [this.word(node, 6)]
@@ -723,9 +724,12 @@ class Explainer {
 
   private importLine(node: Statement & { type: 'ImportDeclaration' }): Meaning {
     const text = this.text(node)
-    const marks = [{ from: node.start, to: node.start + /^#?\s*\w+/.exec(text)![0].length }]
+    const marks = [{ from: node.start, to: node.start + /^#?(\s*\w+)?/.exec(text)![0].length }]
     const what = String(node.source.value)
-    if (/^#\s*(?!include)/.test(text)) return this.make(node, 'other', ['An instruction for the compiler: ', this.code(node), '.'], { marks })
+    const instruction = /^#\s*(\w*)/.exec(text)?.[1] ?? 'include'
+    // `#`, `#inc` and `#include` are all on their way to naming a toolkit.
+    if ((!what || what === MISSING) && 'include'.startsWith(instruction)) return this.unfinished(node, 'function', { marks })
+    if (instruction !== 'include') return this.make(node, 'other', ['An instruction for the compiler: ', this.code(node), '.'], { marks })
     if (text.startsWith('package') || text.startsWith('namespace')) return this.make(node, 'other', ['Say which group this file belongs to: ', { code: what }, '.'], { marks })
     if (text.includes('namespace')) return this.make(node, 'function', ['Let you write short names, like ', { code: 'cout' }, ' instead of ', { code: 'std::cout' }, '.'], { marks })
     const dot = what.lastIndexOf('.')
@@ -807,19 +811,13 @@ class Explainer {
     const word = operator === 'in' ? 'is in' : compareWords[operator]
     if (word) return [...this.say(left), ` ${word} `, ...this.say(right)]
     if (operator === '%') return ['what’s left over from ', { code: `${this.text(left)} ÷ ${this.text(right)}` }]
-    if (operator === '+' && this.hasText(node)) return joinSegs(this.joined(node).map((part) => this.say(part)), ' joined to ')
+    if (operator === '+' && this.hasText(node)) return [...this.say(left), ' joined to ', ...this.say(right)]
     return [this.code(node)]
   }
 
   private hasText(node: Expression): boolean {
     if (node.type === 'BinaryExpression' && node.operator === '+') return this.hasText(node.left) || this.hasText(node.right)
     return node.type === 'Literal' && typeof node.value === 'string' && node.kind !== 'char'
-  }
-
-  private joined(node: Expression): Expression[] {
-    const isBracketed = this.source[node.start] === '('
-    if (node.type === 'BinaryExpression' && node.operator === '+' && !isBracketed && this.hasText(node)) return [...this.joined(node.left), node.right]
-    return [node]
   }
 
   private made(node: Expression & { type: 'NewExpression' }): Seg[] {
