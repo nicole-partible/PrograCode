@@ -7,6 +7,7 @@ import { type HelpMode, levelOf, loadMemory, peekedAt, saveMemory, typedShape } 
 import type { Problem } from './lib/problems'
 import { matchShape } from './lib/shapes'
 import { load, save } from './lib/storage'
+import { AnimationPanel } from './panels/AnimationPanel'
 import { GuideDock } from './panels/GuideDock'
 import { MeaningPanel } from './panels/MeaningPanel'
 import { Problems } from './panels/Problems'
@@ -15,10 +16,11 @@ import { SyntaxPanel } from './panels/SyntaxPanel'
 import { Runner, type RunnerStatus } from './runner/runner'
 import type { RunResult, Step } from './runner/types'
 
-type Tab = 'meaning' | 'run' | 'syntax'
+type Tab = 'meaning' | 'animation' | 'run' | 'syntax'
 
 const tabs: { id: Tab; label: string }[] = [
   { id: 'meaning', label: 'What it means' },
+  { id: 'animation', label: 'Animation' },
   { id: 'run', label: 'What it does' },
   { id: 'syntax', label: 'Syntax' },
 ]
@@ -264,6 +266,7 @@ export function Workspace({ language }: { language: Language }) {
           </div>
           <div className="panel" id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'meaning' && <MeaningPanel meanings={meanings} currentLine={cursorLine} onGoTo={goTo} />}
+            {tab === 'animation' && <AnimationPanel language={language} lines={lines} cursorLine={cursorLine} meaningOf={meaningOf} />}
             {tab === 'run' && (
               <RunPanel
                 language={language}
