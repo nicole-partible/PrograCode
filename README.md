@@ -9,12 +9,13 @@ Pick Python, JavaScript, Java, C, C++ or C#.
 ## What it does
 
 - **Explains as you type.** Every line is retold in plain words. Loops and ifs wrap around the lines they control.
+- **Draws every line.** The Animation tab turns the line you're on into a small moving drawing, with your own names and values in it: a value drops into a box, a loop goes round, a function works like a machine. Every other syntax is drawn below it, ready to play.
 - **Shows the shape of each line.** Solid pieces never change, and holes are yours to fill. After you've typed a shape a few times, the pieces start to hide, so you recall them yourself. Peek brings them back.
 - **Uses one colour per idea.** Blue stores, pink shows, teal asks, yellow decides, green repeats, violet is for functions. The colours match in the code, the guide, the explanations and the timeline.
 - **Runs one step at a time.** Watch each box change, see `total + n` become `3 + 4` become `7`, and drag the timeline back to look again.
 - **Catches common mistakes.** Missing colons and semicolons, `=` instead of `==`, spelling slips, text used as a number, words from another language. Most have a one-click fix.
 
-Each language keeps its own code, examples and guide.
+Each language keeps its own code, examples and guide. Night mode is one click away, at the top of the page.
 
 ## How each language runs
 
@@ -55,6 +56,7 @@ src/
   Workspace.tsx puts the editor and panels together for one language
   editor/       the code editor, its highlighter and the text after the cursor
   panels/       what you see beside and below the editor
+  drawings/     the moving drawings, one for each syntax
   languages/    one folder per language: explanations, shapes, mistakes, examples, how it runs
   lib/          what every language shares, such as matching shapes and remembering progress
   runner/       runs programs in the background and records each step
@@ -63,7 +65,7 @@ src/
 Good places to start:
 
 - Change an explanation: `explain.ts` in the language's folder
-- Add a syntax shape: `shapes.ts`
+- Add a syntax shape: `shapes.ts`, and its drawing in `src/drawings`
 - Catch another mistake: `checks.ts`
 - Add an example: `examples.ts`
 
