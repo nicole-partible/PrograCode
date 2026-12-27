@@ -59,6 +59,7 @@ feature/*    ●●   ●●   ●●
 2. Make a folder in `src/languages` with an `index.ts` that exports a `Language`. The comments in `types.ts` say what each part is for.
 3. Add it to the list in `src/languages/index.ts`. The picker shows it from there.
 4. Add it to `src/languages/languages.test.ts`, which checks every guide and example.
+5. If it has a syntax no other language has, draw it in `src/drawings`. The tests there fail until every syntax has a drawing.
 
 A language with `{ }` and `;` can reuse `src/languages/clike`: describe how it differs in `dialects.ts` and `library.ts`. Save the output of its real compiler in `clike/programs`, so the tests can compare.
 

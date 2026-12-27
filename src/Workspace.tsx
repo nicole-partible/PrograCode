@@ -7,6 +7,7 @@ import { type HelpMode, levelOf, loadMemory, peekedAt, saveMemory, typedShape } 
 import type { Problem } from './lib/problems'
 import { matchShape } from './lib/shapes'
 import { load, save } from './lib/storage'
+import { AnimationPanel } from './panels/AnimationPanel'
 import { GuideDock } from './panels/GuideDock'
 import { MeaningPanel } from './panels/MeaningPanel'
 import { Problems } from './panels/Problems'
@@ -15,13 +16,17 @@ import { SyntaxPanel } from './panels/SyntaxPanel'
 import { Runner, type RunnerStatus } from './runner/runner'
 import type { RunResult, Step } from './runner/types'
 
-type Tab = 'meaning' | 'run' | 'syntax'
+type Tab = 'meaning' | 'animation' | 'run' | 'syntax'
 
 const tabs: { id: Tab; label: string }[] = [
   { id: 'meaning', label: 'What it means' },
+  { id: 'animation', label: 'Animation' },
   { id: 'run', label: 'What it does' },
   { id: 'syntax', label: 'Syntax' },
 ]
+
+/** The tab the learner last chose, so another language or a run doesn’t lose their place. */
+const chosenTab = (): Tab => tabs.find(({ id }) => id === load('tab'))?.id ?? 'meaning'
 
 const pace: Record<Speed, number> = { slow: 2200, normal: 1200, fast: 450 }
 
@@ -42,7 +47,7 @@ export function Workspace({ language }: { language: Language }) {
   const [initialCode] = useState(() => load(codeKey(language)) ?? examples[0]!.code)
   const [code, setCode] = useState(initialCode)
   const [cursorLine, setCursorLine] = useState(1)
-  const [tab, setTab] = useState<Tab>('meaning')
+  const [tab, setTab] = useState<Tab>(chosenTab)
   const [replaced, setReplaced] = useState<string | null>(null)
 
   const [memory, setMemory] = useState(loadMemory)
@@ -68,6 +73,9 @@ export function Workspace({ language }: { language: Language }) {
 
   useEffect(() => save(codeKey(language), code), [code, language])
   useEffect(() => save('guide', mode), [mode])
+  useEffect(() => {
+    if (tab !== 'run') save('tab', tab)
+  }, [tab])
   useEffect(() => saveMemory(memory), [memory])
 
   // What the code means, right now
@@ -101,7 +109,7 @@ export function Workspace({ language }: { language: Language }) {
     // The recorded run no longer matches, so go back to explaining.
     setSession(null)
     setPlaying(false)
-    setTab((current) => (current === 'run' ? 'meaning' : current))
+    setTab((current) => (current === 'run' ? chosenTab() : current))
   }, [])
 
   const run = useCallback(async (from: 'start' | 'end', previous?: Session, answer?: string) => {
@@ -264,6 +272,7 @@ export function Workspace({ language }: { language: Language }) {
           </div>
           <div className="panel" id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'meaning' && <MeaningPanel meanings={meanings} currentLine={cursorLine} onGoTo={goTo} />}
+            {tab === 'animation' && <AnimationPanel language={language} lines={lines} cursorLine={cursorLine} meaningOf={meaningOf} />}
             {tab === 'run' && (
               <RunPanel
                 language={language}

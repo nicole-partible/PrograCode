@@ -6,6 +6,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Write Python, JavaScript, Java, C, C++ or C#, and see what every line means, what shape it should have, and what it does when it runs." />
     <title>PrograCode</title>
+    <script>
+      // Before anything is drawn, so night mode never starts with a white flash.
+      let look = null
+      try {
+        look = localStorage.getItem('progracode.look')
+      } catch {
+        // Not allowed here, so the computer's own setting decides.
+      }
+      document.documentElement.dataset.look = look ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day')
+    </script>
   </head>
   <body>
     <div id="root"></div>
