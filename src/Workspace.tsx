@@ -25,6 +25,9 @@ const tabs: { id: Tab; label: string }[] = [
   { id: 'syntax', label: 'Syntax' },
 ]
 
+/** The tab the learner last chose, so another language or a run doesn’t lose their place. */
+const chosenTab = (): Tab => tabs.find(({ id }) => id === load('tab'))?.id ?? 'meaning'
+
 const pace: Record<Speed, number> = { slow: 2200, normal: 1200, fast: 450 }
 
 /** Python came first, so its code is saved under the plain name. */
@@ -44,7 +47,7 @@ export function Workspace({ language }: { language: Language }) {
   const [initialCode] = useState(() => load(codeKey(language)) ?? examples[0]!.code)
   const [code, setCode] = useState(initialCode)
   const [cursorLine, setCursorLine] = useState(1)
-  const [tab, setTab] = useState<Tab>('meaning')
+  const [tab, setTab] = useState<Tab>(chosenTab)
   const [replaced, setReplaced] = useState<string | null>(null)
 
   const [memory, setMemory] = useState(loadMemory)
@@ -70,6 +73,9 @@ export function Workspace({ language }: { language: Language }) {
 
   useEffect(() => save(codeKey(language), code), [code, language])
   useEffect(() => save('guide', mode), [mode])
+  useEffect(() => {
+    if (tab !== 'run') save('tab', tab)
+  }, [tab])
   useEffect(() => saveMemory(memory), [memory])
 
   // What the code means, right now
@@ -103,7 +109,7 @@ export function Workspace({ language }: { language: Language }) {
     // The recorded run no longer matches, so go back to explaining.
     setSession(null)
     setPlaying(false)
-    setTab((current) => (current === 'run' ? 'meaning' : current))
+    setTab((current) => (current === 'run' ? chosenTab() : current))
   }, [])
 
   const run = useCallback(async (from: 'start' | 'end', previous?: Session, answer?: string) => {
