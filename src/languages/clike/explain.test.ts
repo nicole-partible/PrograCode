@@ -38,6 +38,11 @@ describe('explaining single lines', () => {
     ['javascript', 'nums.push(4);', 'Add `4` to the end of `nums`.'],
     ['javascript', 'ages["Ben"] = 7;', 'Set `ages["Ben"]` to `7`.'],
     ['java', 'System.out.println("Total: " + total);', 'Show `"Total: "` joined to `total`.'],
+    ['java', 'String s = ("a" + b);', 'Make a box for text called `s`, and put `"a"` joined to `b` in it.'],
+    ['csharp', 'Console.WriteLine("a" + ("b" + c));', 'Show `"a"` joined to `"b"` joined to `c`.'],
+    ['javascript', 'console.log((a + b) + " points");', 'Show `a + b` joined to `" points"`.'],
+    ['c', '#include <stdio.h>', 'Bring in the `stdio.h` toolkit so you can use it.'],
+    ['c', '#define MAX 5', 'An instruction for the compiler: `#define MAX 5`.'],
     ['java', 'System.out.print(x);', 'Show `x`, and stay on the same line.'],
     ['java', 'System.out.println();', 'Show an empty line.'],
     ['c', 'printf("%d and %d\\n", a, b);', 'Show `"%d and %d\\n"`, with `a` and `b` filled in.'],
@@ -140,6 +145,15 @@ describe('half-typed code', () => {
       expect(explain(id, 'for (')[0]).toMatchObject({ concept: 'repeat', incomplete: true })
       expect(explain(id, 'if (')[0]).toMatchObject({ concept: 'decide', incomplete: true })
     }
+  })
+
+  it.each(['#', '# ', '#inc', '#include', '#include <'])('waits for the toolkit after %s', (line) => {
+    for (const id of ['c', 'cpp'] as Id[]) expect(explain(id, line)).toMatchObject([{ concept: 'function', incomplete: true, marks: [{ from: 0, to: /[a-z]/.test(line) ? line.replace(/ <$/, '').length : 1 }] }])
+  })
+
+  it('doesn’t take the start of “case” for a default', () => {
+    expect(sayAll('javascript', 'switch (day) {\n    c')).toEqual(['Look at `day` and jump to the case that matches:', 'This line isn’t finished yet.'])
+    expect(sayAll('javascript', 'switch (day) {\n    case')).toEqual(['Look at `day` and jump to the case that matches:', 'This line isn’t finished yet.'])
   })
 
   it('still reads a line that only needs its ending', () => {

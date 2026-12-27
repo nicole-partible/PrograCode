@@ -266,7 +266,7 @@ class Parser {
     const { id } = this.dialect
     if (start.kind === 'directive') {
       this.next()
-      return { type: 'ImportDeclaration', source: { value: start.text.replace(/^#\s*\w+\s*/, '').replace(/[<>"]/g, '') }, ...this.base(start) }
+      return { type: 'ImportDeclaration', source: { value: start.text.replace(/^#\s*\w*\s*/, '').replace(/[<>"]/g, '') }, ...this.base(start) }
     }
     if (this.accept(';')) return { type: 'EmptyStatement', ...this.base(start) }
     if (this.is('{')) return this.block()
