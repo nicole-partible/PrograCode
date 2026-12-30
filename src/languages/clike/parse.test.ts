@@ -26,6 +26,11 @@ describe('reading correct programs', () => {
     })
   })
 
+  it('lets a box be called `in` where that’s allowed', () => {
+    expect(kinds('java', 'void main() { }\nScanner in = new Scanner(System.in);')).toEqual(['FunctionDeclaration', 'VariableDeclaration'])
+    expect(read('csharp', 'foreach (var n in nums) { }').problems).toEqual([])
+  })
+
   it('tells declarations, calls and sums apart', () => {
     expect(kinds('c', 'int a; a * b; foo(a); int f(void) { return 1; }')).toEqual(['VariableDeclaration', 'ExpressionStatement', 'ExpressionStatement', 'FunctionDeclaration'])
     expect(kinds('cpp', 'int main() { } ')).toEqual(['FunctionDeclaration'])

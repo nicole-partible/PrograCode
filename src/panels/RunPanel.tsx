@@ -51,7 +51,16 @@ function Finished({ language, running, result, index, playing, speed, meaningOf,
     <div className="run">
       {step && (
         <>
-          <Timeline steps={steps} index={index} meaningOf={meaningOf} onIndex={onIndex} />
+          <input
+            className="timeline"
+            type="range"
+            min={0}
+            max={steps.length - 1}
+            value={index}
+            aria-label="Step"
+            aria-valuetext={`Step ${index + 1} of ${steps.length}, line ${step.line}`}
+            onChange={(event) => onIndex(Number(event.target.value))}
+          />
           <div className="controls">
             <button onClick={() => onIndex(index - 1)} disabled={index === 0}>
               Back
@@ -82,32 +91,10 @@ function Finished({ language, running, result, index, playing, speed, meaningOf,
   )
 }
 
-/** Every step as a coloured slice, so loops show up as repeating patterns. */
-function Timeline({ steps, index, meaningOf, onIndex }: { steps: Step[]; index: number; meaningOf: Props['meaningOf']; onIndex: (index: number) => void }) {
-  const stops = steps.map((step, position) => {
-    const concept = step.event === 'line' ? (meaningOf(step)?.concept ?? 'other') : 'function'
-    return `var(--${concept}) ${(position / steps.length) * 100}% ${((position + 1) / steps.length) * 100}%`
-  })
-  return (
-    <div className="timeline" style={{ '--slices': `linear-gradient(to right, ${stops.join(', ')})` } as React.CSSProperties}>
-      <span className="timeline-mark" style={{ left: `${(index / steps.length) * 100}%`, width: `${100 / steps.length}%` }} />
-      <input
-        type="range"
-        min={0}
-        max={steps.length - 1}
-        value={index}
-        aria-label="Step"
-        aria-valuetext={`Step ${index + 1} of ${steps.length}, line ${steps[index]!.line}`}
-        onChange={(event) => onIndex(Number(event.target.value))}
-      />
-    </div>
-  )
-}
-
 function Now({ step, meaning, truth }: { step: Step; meaning: Meaning | undefined; truth: Language['truth'] }) {
   const { text, stages, items } = narrate(step, meaning, truth)
   return (
-    <section className={`now now-${step.event === 'line' ? (meaning?.concept ?? 'other') : 'function'}`} aria-live="polite">
+    <section className={`now of-${step.event === 'line' ? (meaning?.concept ?? 'other') : 'function'}`} aria-live="polite">
       <p className="now-text">
         <span className="now-line">Line {step.line}</span> <Words text={text} />
       </p>

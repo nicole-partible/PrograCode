@@ -24,14 +24,26 @@ export interface Line extends Facts {
   lead: string
   /** What a loop goes through, when that’s known without running it. */
   goes: string[] | null
+  /** The whole line, as it’s written. */
+  code: string
+  /** What the line means, sentence by sentence. */
+  says: Seg[][]
+  /** Whether there’s more to type before it means anything. */
+  isUnfinished: boolean
 }
 
 /** What the learner has typed, and what’s known about it. */
 export interface Typed {
   parts: PartState[]
   goes?: string[] | undefined
+  code?: string
+  says?: Seg[][]
+  isUnfinished?: boolean
   facts: Facts
 }
+
+/** `std::cout` is `cout`, with its first name in front. */
+export const plainName = (code: string) => code.replace(/\bstd::(?=\w)/g, '')
 
 /** A shape’s own example, taken apart. */
 export function exampleOf(language: Language, wanted: Shape): { shape: Shape; parts: PartState[] } {
@@ -52,11 +64,11 @@ export function readLine(language: Language, wanted: Shape, typed?: Typed): Line
   const borrowed = example.parts.filter(({ part }) => 'slot' in part)
   let position = 0
   const pieces = shape.parts.map((part, index): Piece => {
-    if ('fixed' in part) return { text: part.fixed.trim(), slot: null, own: true }
+    if ('fixed' in part) return { text: plainName(part.fixed.trim()), slot: null, own: true }
     const spare = borrowed[position++]?.typed ?? ''
     const { status, typed: text } = parts[index]!
     const own = status === 'done' || !!text
-    return { text: own ? closed(text) : spare, slot: part.slot, own }
+    return { text: own ? plainName(closed(text)) : spare, slot: part.slot, own }
   })
   const holes = pieces.filter((piece) => piece.slot !== null)
   return {
@@ -66,9 +78,22 @@ export function readLine(language: Language, wanted: Shape, typed?: Typed): Line
     hole: (which) => (typeof which === 'number' ? holes[which] : holes.find((piece) => piece.slot === which))?.text ?? '',
     lead: pieces[0]?.slot === null ? pieces[0].text : '',
     goes: typed?.goes ?? null,
+    code: typed?.code ?? shape.example,
+    says: typed?.says ?? [],
+    isUnfinished: typed?.isUnfinished ?? false,
     ...(typed?.facts ?? guideFacts),
   }
 }
+
+/** Goes in front of what some boxes hold, when that’s only an example, or changes each time round. */
+export const upFront = (line: Line, names: string[]) => (names.some(line.isExample) ? 'Say ' : names.some(line.varies) ? 'The first time round, ' : '')
+
+/** What a block does when it’s all on one line, as in `if (x) return;`. Empty when its lines are below. */
+export const doneInline = ({ hole }: Line) => hole('then').replace(/\s*\}$/, '').replace(/;$/, '').trim()
+
+/** How to talk about what’s inside a block, which can also be the rest of the line. */
+export const insideOf = (line: Line) =>
+  doneInline(line) ? { lines: 'the rest of this line', run: 'runs', again: 'it runs again', them: 'it' } : { lines: 'the lines inside', run: 'run', again: 'they run again', them: 'them' }
 
 /** Points at pieces of the line: a hole’s name, some solid text, or a position. */
 export type Pointer = string | number
@@ -82,6 +107,9 @@ export function piecesAt({ pieces }: Line, pointers: Pointer[]): number[] {
     return solid < 0 ? [] : [solid]
   })
 }
+
+/** Several bits of code in one sentence: `a`, `b` and `c`. */
+export const listed = (codes: string[], last = ' and '): Seg[] => codes.flatMap((code, index): Seg[] => [...(index ? [index === codes.length - 1 ? last : ', '] : []), { code }])
 
 /** Everyday words inside `say`, where anything filled in would otherwise be code. */
 export const plain = (words: string) => ({ words })

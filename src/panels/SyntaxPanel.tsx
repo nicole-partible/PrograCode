@@ -13,35 +13,36 @@ interface Props {
 
 /** Every shape in one place, with how well each is remembered. */
 export function SyntaxPanel({ shapes, memory, onUse }: Props) {
+  const groups = order.map((concept) => ({ concept, own: shapes.filter((shape) => shape.concept === concept) })).filter(({ own }) => own.length > 0)
   const remembered = shapes.filter((shape) => isRemembered(memory, shape.id)).length
   return (
-    <div className="syntax">
+    <div>
       <p className="syntax-intro">
         Solid pieces never change. Holes are yours to fill. {remembered ? `You’ve typed ${remembered} of ${shapes.length} from memory.` : 'The bar fills as you type each one yourself.'}
       </p>
-      {order.map((concept) => (
-        <section key={concept}>
-          <h3 className={`ink ink-${concept}`}>{conceptNames[concept]}</h3>
+      {groups.map(({ concept, own }, index) => (
+        <details key={concept} className="fold" open={index === 0}>
+          <summary className={`key of-${concept}`}>
+            {conceptNames[concept]} <span className="fold-count">{own.length}</span>
+          </summary>
           <ul>
-            {shapes
-              .filter((shape) => shape.concept === concept)
-              .map((shape) => (
-                <li key={shape.id} className="syntax-row">
-                  <div className="syntax-main">
-                    <h4>{shape.title}</h4>
-                    <ShapeStrip shape={shape} />
-                    <code className="syntax-example">{shape.example}</code>
-                  </div>
-                  <div className="syntax-side">
-                    <meter min={0} max={1} value={progressOf(memory, shape.id)} aria-label={`How well you remember “${shape.title}”`} />
-                    <button className="quiet" onClick={() => onUse(shape)}>
-                      Add example
-                    </button>
-                  </div>
-                </li>
-              ))}
+            {own.map((shape) => (
+              <li key={shape.id} className="syntax-row">
+                <div className="syntax-main">
+                  <h4>{shape.title}</h4>
+                  <ShapeStrip shape={shape} />
+                  <code className="syntax-example">{shape.example}</code>
+                </div>
+                <div className="syntax-side">
+                  <meter min={0} max={1} value={progressOf(memory, shape.id)} aria-label={`How well you remember “${shape.title}”`} />
+                  <button className="quiet" onClick={() => onUse(shape)}>
+                    Add example
+                  </button>
+                </div>
+              </li>
+            ))}
           </ul>
-        </section>
+        </details>
       ))}
     </div>
   )

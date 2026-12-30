@@ -2,7 +2,7 @@ import { loadPyodide } from 'pyodide'
 import type { FromWorker, ToWorker } from '../../runner/messages'
 import tracerSource from './tracer.py?raw'
 
-type Run = (source: string, inputs: string, seed: number) => string
+type Run = (source: string, inputs: string, seed: number, limits: string) => string
 
 const send = (message: FromWorker) => self.postMessage(message)
 
@@ -20,5 +20,5 @@ loading.then(
 
 self.addEventListener('message', async ({ data }: MessageEvent<ToWorker>) => {
   const run = await loading
-  send({ type: 'result', json: run(data.source, JSON.stringify(data.inputs), data.seed) })
+  send({ type: 'result', json: run(data.source, JSON.stringify(data.inputs), data.seed, JSON.stringify(data.limits ?? {})) })
 })

@@ -9,7 +9,14 @@ const MAX_OUTPUT = 20_000
 export interface Limits {
   steps?: number
   seconds?: number
+  /** Writes each line down only the first time it runs. That tells what was in the boxes, however long the loops are. */
+  once?: boolean
+  /** For a run nobody is watching: what to type at each line that asks. When a line asks again, it gets the next one. */
+  typing?: Record<number, string[]>
 }
+
+/** How often a run types by itself, so a program that never stops asking still ends. */
+const MOST_TYPED = 40
 
 /** Ends the program early: it's taking too long, showing too much, or waiting for an answer. */
 export class Stop extends Error {
@@ -38,6 +45,7 @@ export interface Moment {
   outcome?: boolean | null
   round?: number
   at?: number
+  wrote?: string
 }
 
 /** Writes down what a program does, one step at a time, whatever language it's in. */
@@ -54,11 +62,22 @@ export class Recorder {
   private maxSteps: number
   private deadline: number
   private question = ''
+  private asks: number | null = null
   private truncated = false
   private ticks = 0
+  private once: boolean
+  private typing: Record<number, string[]>
+  private turns = new Map<number, number>()
+  /** What has been written down already, and the calls whose next step is still wanted. */
+  private seen = new Set<string>()
+  private waiting = new Set<number>()
+  /** The calls that are under way, and the line each one is on. */
+  private calls: { frame: number; moment: Moment | null }[] = []
 
-  constructor(answers: string[], { steps = 1000, seconds = 5 }: Limits = {}) {
+  constructor(answers: string[], { steps = 1000, seconds = 5, once = false, typing = {} }: Limits = {}) {
     this.answers = answers
+    this.once = once
+    this.typing = typing
     this.maxSteps = steps
     this.deadline = performance.now() + seconds * 1000
   }
@@ -69,6 +88,8 @@ export class Recorder {
   }
 
   write(text: string) {
+    const moment = this.calls.at(-1)?.moment
+    if (moment) moment.wrote = (moment.wrote ?? '') + text
     this.output += text
     if (this.output.length > MAX_OUTPUT) {
       this.output = this.output.slice(0, MAX_OUTPUT)
@@ -78,15 +99,25 @@ export class Recorder {
 
   /** What the person types next. The program stops here if they haven't typed it yet. */
   answer(): string {
-    if (this.used >= this.answers.length) {
+    const answer = this.answers[this.used] ?? this.typedByItself()
+    if (answer === undefined) {
       this.question = this.output.slice(this.output.lastIndexOf('\n') + 1)
+      this.asks = this.line
       throw new Stop('input')
     }
-    const answer = this.answers[this.used++]!
+    this.used++
     const start = this.output.length
     this.write(`${answer}\n`)
     this.typed.push([start, start + answer.length])
     return answer
+  }
+
+  private typedByItself(): string | undefined {
+    const choices = this.typing[this.line]
+    if (!choices?.length || this.used >= MOST_TYPED) return undefined
+    const turn = this.turns.get(this.line) ?? 0
+    this.turns.set(this.line, turn + 1)
+    return choices[turn % choices.length]
   }
 
   get isFull() {
@@ -96,6 +127,36 @@ export class Recorder {
   record(event: Moment['event'], line: number, frame: number, func: string | null, extra?: () => Partial<Moment>): Moment | null {
     this.line = line
     this.tick()
+    const moment = this.isNews(event, line, frame) ? this.note(event, line, frame, func, extra) : null
+    this.follow(event, frame, moment)
+    return moment
+  }
+
+  private isNews(event: Moment['event'], line: number, frame: number): boolean {
+    if (!this.once || event === 'end') return true
+    const key = `${event} ${line}`
+    const isNew = !this.seen.has(key)
+    // The step after a new one shows what that one changed.
+    const isNext = this.waiting.delete(frame)
+    if (isNew) {
+      this.seen.add(key)
+      this.waiting.add(frame)
+    }
+    return isNew || isNext
+  }
+
+  /** Keeps up with which line is busy, so what lands on the screen is put down to the right one. */
+  private follow(event: Moment['event'], frame: number, moment: Moment | null) {
+    const { calls } = this
+    const at = calls.findLastIndex((call) => call.frame === frame)
+    // Whatever was further in has ended, even if a problem ended it.
+    if (at < 0) calls.push({ frame, moment: null })
+    else calls.length = at + 1
+    if (event === 'return') calls.pop()
+    else calls.at(-1)!.moment = event === 'line' ? moment : null
+  }
+
+  private note(event: Moment['event'], line: number, frame: number, func: string | null, extra?: () => Partial<Moment>): Moment | null {
     // One extra is kept, because it holds the result of the last step.
     if (this.isFull) {
       this.truncated = true
@@ -121,6 +182,7 @@ export class Recorder {
       output: this.output,
       typed: this.typed,
       question: this.question,
+      asks: this.asks,
       truncated: this.truncated,
       error,
     }
@@ -132,14 +194,14 @@ export class Recorder {
     this.events.forEach((moment, index) => {
       if (moment.event === 'end' || steps.length === this.maxSteps) return
       const after = this.events[index + 1] ?? moment
-      const { event, line, func, expr, filled, stores, name, outcome, round, at } = moment
+      const { event, line, func, expr, filled, stores, name, outcome, round, at, wrote } = moment
       let { value } = moment
       if (stores && value === null && after !== moment && (after.frame === moment.frame || after.event === 'end')) {
         const stored = after.frames.at(-1)?.vars.find(([key]) => key === stores)
         if (stored) value = valueText(stored[1])
       }
       const out = after === moment ? this.output.length : after.out
-      steps.push({ event, line, func, frames: after.frames, hidden: after.hidden, out, expr, filled, value, name, outcome, round, at })
+      steps.push({ event, line, func, frames: after.frames, hidden: after.hidden, out, expr, filled, value, name, outcome, round, at, wrote })
     })
     return steps
   }

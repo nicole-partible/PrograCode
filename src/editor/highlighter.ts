@@ -27,7 +27,7 @@ const conceptMarks = ViewPlugin.fromClass(
       let end = 0
       for (const { from, to, concept } of marks) {
         if (from < end || to <= from) continue
-        builder.add(from, to, Decoration.mark({ class: `ink ink-${concept}` }))
+        builder.add(from, to, Decoration.mark({ class: `ink of-${concept}` }))
         end = to
       }
       return builder.finish()
@@ -90,4 +90,21 @@ const ranLine = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 })
 
-export const highlighter: Extension = [conceptMarks, syntaxHighlighting(inkStyle), ranLine]
+export const setReadLine = StateEffect.define<number | null>()
+
+/** Marks the line that’s being read out. It moves along when the code around it changes. */
+const readLine = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, transaction) {
+    value = value.map(transaction.changes)
+    for (const effect of transaction.effects) {
+      if (!effect.is(setReadLine)) continue
+      const { doc } = transaction.state
+      value = effect.value === null || effect.value > doc.lines ? Decoration.none : Decoration.set(Decoration.line({ class: 'ran-line' }).range(doc.line(effect.value).from))
+    }
+    return value
+  },
+  provide: (field) => EditorView.decorations.from(field),
+})
+
+export const highlighter: Extension = [conceptMarks, syntaxHighlighting(inkStyle), ranLine, readLine]

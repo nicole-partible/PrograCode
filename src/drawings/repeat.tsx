@@ -1,20 +1,19 @@
 import type { Seg } from '../lib/meaning'
-import { plain, type Pointer, say } from './line'
-import { type Point, road } from './pen'
+import { insideOf, type Line, listed as codes, plain, type Pointer, say } from './line'
+import { type Point, rect, road } from './pen'
 import type { Beat, Scene, Sketch } from './scene'
 import { ABOVE_QUESTION, besideQuestion, Card, cardWidth, Crate, Lines, Marble, Move, Note, type Place, placeWidth, Question, Road, roomFor, Row, Tally } from './things'
-import { fit, isNumber, isText, split } from './words'
+import { fit, isNumber, isText, split, unquoted } from './words'
 
 /* Going round and round */
 
-const codes = (values: string[]): Seg[] => values.flatMap((value, index): Seg[] => [...(index ? [index === values.length - 1 ? ' and ' : ', '] : []), { code: value }])
-
 /** Goes through things one by one. The value for each round drops into the box, then the lines run. */
-function goThrough({ item, at, values, isKnown, intro, first, outro }: { item: string; at: Pointer; values: string[]; isKnown: boolean; intro: Beat; first: Seg[]; outro: Seg[] }): Scene {
+function goThrough({ line, item, at, values, isKnown, holds = 'holds', intro, first, outro }: { line: Line; item: string; at: Pointer; values: string[]; isKnown: boolean; holds?: string; intro: Beat; first: Seg[]; outro: Seg[] }): Scene {
   const count = values.length
+  const { lines, run, again } = insideOf(line)
   if (!count) {
     return {
-      beats: [intro, { on: [0], say: ['There’s nothing to go through, so the lines inside never run.'] }],
+      beats: [intro, { on: [0], say: [`There’s nothing to go through, so ${lines} never ${run}.`] }],
       draw: () => <Rounds item={item} row={[]} values={[]} places={[]} round={-1} isOver />,
     }
   }
@@ -24,10 +23,10 @@ function goThrough({ item, at, values, isKnown, intro, first, outro }: { item: s
   const last = values.at(-1)!
   const rounds: Beat[] = places.map((place, round) => {
     if (round === 0) return { on: [at], say: first }
-    if (!isKnown) return { on: [at], say: round === places.length - 1 ? ['And so on, until the last one.'] : ['Then it holds the next one, and they run again.'] }
+    if (!isKnown) return { on: [at], say: round === places.length - 1 ? ['And so on, until the last one.'] : [`Then it ${holds} the next one, and ${again}.`] }
     if (row[place] === '…') return { on: [at], say: ['And so on, one round for each.'] }
     if (count > 3 && round === places.length - 1) return { on: [at], say: say`And so on, up to ${last}.` }
-    return { on: [at], say: say`Then ${item} holds ${row[place]!}, and they run again.` }
+    return { on: [at], say: say`Then ${item} ${plain(holds)} ${row[place]!}, and ${plain(again)}.` }
   })
   return {
     still: 1,
@@ -71,20 +70,33 @@ function Rounds({ item, row, values, places, round, isOver, isStarted = true }: 
 /** `for fruit in fruits`, and the same thing in every other language. */
 export const each: Sketch = (line) => {
   const [item, list] = [line.hole('item'), line.hole('list')]
-  const letters = isText(list) ? [...list.slice(1, -1)].map((letter) => `"${letter}"`) : null
-  const known = letters ?? line.goes ?? line.items(list)
-  const values = known ?? ['…', '…', '…']
+  const text = isText(list) ? list : line.value(list)
+  const quote = /^(python|javascript)$/.test(line.language) ? '"' : "'"
+  const letters = isText(text) ? [...unquoted(text)].map((letter) => `${quote}${letter}${quote}`) : null
+  // JavaScript’s `for … in` goes through the names, and `for … of` through the things.
+  const isNames = line.kind === 'each-name'
+  const known = line.goes ?? (isNames ? null : (letters ?? line.items(list)))
+  // Whatever it goes through, the first one is there once the loop has started.
+  const first = split(item).map(line.becomes)
+  const start = known ? known[0] : first.every(Boolean) ? first.join(', ') : ''
+  const values = known ?? [start || '…', '…', '…']
   const count = known && !known.includes('…') ? known.length : 0
+  const { lines, run } = insideOf(line)
+  // C++’s `auto&` isn’t a copy.
+  const isCopy = !line.pieces.some(({ slot, text }) => slot === null && text.endsWith('&'))
+  const [holds, holdsFirst] = isCopy ? ['holds', 'holds a copy of'] : ['stands for', 'stands for']
   return goThrough({
+    line,
     item,
+    holds,
     at: 'item',
     values,
     isKnown: !!known,
     intro: {
       on: ['list'],
-      say: letters ? ['The loop goes through the letters, one at a time.'] : count ? say`${fit(list, 24)} has ${plain(String(count))} ${plain(count === 1 ? 'thing' : 'things')} in it. The loop takes them one at a time.` : say`The loop goes through ${fit(list, 24)}, one thing at a time.`,
+      say: isNames ? say`The loop goes through the names of the things in ${fit(list, 24)}, one at a time.` : letters ? (text === list ? ['The loop goes through the letters, one at a time.'] : say`The loop goes through the letters in ${list}, one at a time.`) : count ? say`${fit(list, 24)} has ${plain(String(count))} ${plain(count === 1 ? 'thing' : 'things')} in it. The loop takes them one at a time.` : say`The loop goes through ${fit(list, 24)}, one thing at a time.`,
     },
-    first: known?.length ? say`First, ${item} holds a copy of ${values[0]!}, and the lines inside run.` : say`First, ${item} holds a copy of the first one, and the lines inside run.`,
+    first: start ? say`First, ${item} ${plain(holdsFirst)} ${fit(start, 24)}, and ${plain(lines)} ${plain(run)}.` : say`First, ${item} ${plain(holdsFirst)} the first one, and ${plain(lines)} ${plain(run)}.`,
     outro: ['There’s nothing left to take, so the program carries on below.'],
   })
 }
@@ -98,7 +110,9 @@ export const range: Sketch = (line) => {
   const stop = limits[1] ?? limits[0] ?? ''
   const command = `range(${inside})`
   const isCut = values.length > 4 || values.includes('…')
+  const { lines, run } = insideOf(line)
   return goThrough({
+    line,
     item,
     at: 'i',
     values,
@@ -107,7 +121,7 @@ export const range: Sketch = (line) => {
       on: ['range(', 'times'],
       say: !known ? say`${command} counts up, and stops before ${stop}.` : values.length ? [{ code: command }, ' counts ', ...(isCut ? [...codes(values.slice(0, 2)), ' and so on'] : codes(values)), ...say`. It stops before ${stop}.`] : say`${command} has nothing to count.`,
     },
-    first: say`First, ${item} holds ${values[0] ?? ''}, and the lines inside run.`,
+    first: say`First, ${item} holds ${values[0] ?? ''}, and ${plain(lines)} ${plain(run)}.`,
     outro: known && !isCut ? say`That was ${plain(String(values.length))} ${plain(values.length === 1 ? 'round' : 'rounds')}, so the program carries on below.` : ['The counting is done, so the program carries on below.'],
   })
 }
@@ -143,16 +157,17 @@ export const counting: Sketch = (line) => {
   const never = known?.length === 0
   const straight = road(...enter, ...exit)
   const end = line.pieces.length - 1
+  const { lines, run, them } = insideOf(line)
   return {
     still: 2,
     beats: [
       { on: [2, 3, 4], say: say`This part happens once: ${counter} starts at ${start}.` },
       { on: [6], say: say`Before each round it asks: is ${condition} true?` },
       ...(never
-        ? [{ on: [6], say: ['It isn’t, so the lines inside never run.'] }]
+        ? [{ on: [6], say: [`It isn’t, so ${lines} never ${run}.`] }]
         : [
-            { on: [0, end], say: ['If it is, the lines inside run.'] },
-            { on: [8], say: say`After them, ${step} ${plain(words)}, and it asks again.` },
+            { on: [0, end], say: [`If it is, ${lines} ${run}.`] },
+            { on: [8], say: say`After ${plain(them)}, ${step} ${plain(words)}, and the program asks again.` },
             {
               on: [6],
               say:
@@ -206,14 +221,15 @@ export const counting: Sketch = (line) => {
 export const during: Sketch = (line) => {
   const condition = line.hole('condition')
   const end = line.pieces.length - 1
-  if (/^(true|1)$/i.test(condition)) return forever(condition, end)
+  const { lines, run } = insideOf(line)
+  if (/^(true|1)$/i.test(condition)) return forever(line, condition, end)
   const loop: Point[] = [[176, 40], [176, 128], [176, 206], [50, 206], [50, 40], [176 - besideQuestion(condition), 40]]
   const way = road([176, -14], [176, 41 - ABOVE_QUESTION], ...loop, ...loop, ...loop, [340, 40], [340, 256])
   return {
     still: 1,
     beats: [
       { on: ['condition'], say: say`First it asks: is ${condition} true?` },
-      { on: [0, end], say: ['If it is, the lines inside run.'] },
+      { on: [0, end], say: [`If it is, ${lines} ${run}.`] },
       { on: ['condition'], say: ['Then it goes back up and asks again.'] },
       { on: ['condition'], say: ['It keeps going round until the answer is no. Then the program carries on below.'] },
       { on: [end], say: ['So something inside has to change the answer. If nothing does, the loop never stops.'] },
@@ -229,7 +245,7 @@ export const during: Sketch = (line) => {
         <g transform="translate(176 132)">
           <Lines tone={beat === 1 || beat === 4 ? 'pen' : 'none'} width={132} height={74} />
           <Move x={beat < 4 ? 30 : 0} y={18.5} hidden={beat < 4}>
-            <path className="pen-line pen-circled" d="M-58 1C-56 -13 20 -15 24 -1S-54 16 -58 1Z" />
+            <path className="pen-line pen-no" d={rect(-60, -14, 86, 28)} />
           </Move>
         </g>
         <g transform="translate(222 206)">
@@ -243,15 +259,16 @@ export const during: Sketch = (line) => {
 
 
 /** `while True`, whose question always has the same answer. */
-function forever(condition: string, end: number): Scene {
+function forever(line: Line, condition: string, end: number): Scene {
+  const { lines, run } = insideOf(line)
   const loop: Point[] = [[176, 40], [176, 132], [176, 206], [50, 206], [50, 40], [176 - besideQuestion(condition), 40]]
   const way = road([176, -14], [176, 41 - ABOVE_QUESTION], ...loop, ...loop, ...loop, [176, 40], [176, 132], [340, 132], [340, 256])
   return {
     still: 1,
     beats: [
       { on: ['condition'], say: say`${condition} is always true, so the answer here is always yes.` },
-      { on: [0, end], say: ['The lines inside run, and it goes round again. And again.'] },
-      { on: [end], say: say`It only stops when one of the lines inside is ${'break'}.` },
+      { on: [0, end], say: [`${lines[0]!.toUpperCase()}${lines.slice(1)} ${run}, and it goes round again. And again.`] },
+      { on: [end], say: say`Only a ${'break'} inside can stop it.` },
     ],
     draw: (beat) => (
       <>
