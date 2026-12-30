@@ -13,6 +13,7 @@ import { MeaningPanel } from './panels/MeaningPanel'
 import { Problems } from './panels/Problems'
 import { RunPanel, type Speed } from './panels/RunPanel'
 import { SyntaxPanel } from './panels/SyntaxPanel'
+import { useTrial } from './panels/useTrial'
 import type { Place } from './panels/watching'
 import { Runner, type RunnerStatus } from './runner/runner'
 import type { RunResult, Step } from './runner/types'
@@ -87,6 +88,7 @@ export function Workspace({ language }: { language: Language }) {
 
   // The shape of the line being typed
   const lines = useMemo(() => code.split('\n'), [code])
+  const found = useTrial(runner, language, lines, meanings, tab === 'animation' && failure === null)
   const lineText = lines[cursorLine - 1] ?? ''
   const match = useMemo(() => {
     const shape = detectShape(lines, cursorLine - 1)
@@ -279,7 +281,7 @@ export function Workspace({ language }: { language: Language }) {
           </div>
           <div className="panel" id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'meaning' && <MeaningPanel meanings={meanings} currentLine={cursorLine} onGoTo={goTo} />}
-            {tab === 'animation' && <AnimationPanel language={language} lines={lines} meanings={meanings} place={place} onReading={markRead} onWhole={() => setPlace(null)} />}
+            {tab === 'animation' && <AnimationPanel language={language} lines={lines} meanings={meanings} found={found} place={place} onReading={markRead} onWhole={() => setPlace(null)} />}
             {tab === 'run' && (
               <RunPanel
                 language={language}

@@ -1,4 +1,4 @@
-import { type Line, plain, say } from './line'
+import { type Line, plain, say, upFront } from './line'
 import { rect } from './pen'
 import type { Beat, Sketch } from './scene'
 import { answerTo, work } from './sums'
@@ -39,13 +39,16 @@ function newBox(line: Line, name: string): Beat {
 
 /** Whether some code is already a value, or has to be worked out first. */
 const isPlain = (code: string) => isNumber(code) || isText(code) || /^(true|false|none|null|'.')$/i.test(code)
+/** Whether a value can be written down. A thing that a class made can’t. */
+const isShown = (value: string) => isPlain(value) || /^[[{(]/.test(value)
 
 /** The step before `=`, for anything that isn’t a plain value yet. */
-function workingOut(line: Line, value: string): { answer: string; beats: Beat[] } {
+function workingOut(line: Line, name: string, value: string): { answer: string; beats: Beat[] } {
   if (isPlain(value)) return { answer: value, beats: [] }
-  const answer = answerTo(line, value)
-  if (isName(value)) return { answer: answer || '…', beats: [{ on: ['value'], say: answer ? say`It looks in ${value}, and copies what’s there: ${answer}.` : say`It looks in ${value}, and copies what’s there.` }] }
-  return { answer: answer || '…', beats: [{ on: ['value'], say: answer ? say`It works out ${value} first. That’s ${answer}.` : say`It works out ${value} first.` }] }
+  const answer = answerTo(line, value) || [line.becomes(name)].find(isShown)
+  const told = fit(answer ?? '', 24)
+  if (isName(value)) return { answer: answer ?? '…', beats: [{ on: ['value'], say: told ? say`It looks in ${value}, and copies what’s there: ${told}.` : say`It looks in ${value}, and copies what’s there.` }] }
+  return { answer: answer ?? '…', beats: [{ on: ['value'], say: told ? say`It works out ${value} first. That’s ${told}.` : say`It works out ${value} first.` }] }
 }
 
 /** A sum that turns into its answer. */
@@ -68,11 +71,12 @@ export const store: Sketch = (line) => {
   // C++ also has `int age{9};`, without the `=`.
   const mark = line.pieces.some(({ slot, text }) => slot === null && text === '{') ? '{' : '='
   const { lock } = typeOf(line.lead)
-  const { answer, beats } = workingOut(line, value)
+  const { answer, beats } = workingOut(line, name, value)
   // Which beat drops the value in the box, and the one after that.
   const inside = 1 + beats.length
   const after = inside + 1
   const isKnown = answer !== '…'
+  const told = fit(answer, 24)
   const label = widthOf(fit(name))
   const half = Math.max(roomFor(answer), label + 26) / 2
   // A wide box moves over, to leave room for what comes after it.
@@ -83,10 +87,10 @@ export const store: Sketch = (line) => {
     beats: [
       newBox(line, name),
       ...beats,
-      { on: [mark, ...(beats.length ? [] : ['value'])], say: isKnown ? say`${mark === '{' ? '{ }' : '='} puts ${answer} inside.` : say`${mark === '{' ? '{ }' : '='} puts the answer inside.` },
+      { on: [mark, ...(beats.length ? [] : ['value'])], say: isKnown ? say`${mark === '{' ? '{ }' : '='} puts ${told} inside.` : say`${mark === '{' ? '{ }' : '='} puts the answer inside.` },
       lock
         ? { on: [0], say: say`${lock} locks the box. Trying to put something else in it later is an error.` }
-        : { on: ['name'], say: isKnown ? say`From now on, ${name} means ${answer}, until you put something else in it.` : say`From now on, ${name} means that, until you put something else in it.` },
+        : { on: ['name'], say: isKnown ? say`From now on, ${name} means ${told}, until you put something else in it.` : say`From now on, ${name} means that, until you put something else in it.` },
     ],
     draw: (beat) => (
       <>
@@ -212,15 +216,15 @@ export const empty: Sketch = (line) => {
 export const set: Sketch = (line) => {
   const [name, value] = [line.hole('name'), line.hole('value')]
   if (isItsOwn(name)) return store(line)
-  const old = line.value(name) || (isNumber(value) ? (value === '10' ? '5' : '10') : '…')
-  const { answer, beats } = workingOut(line, value)
+  const old = [line.inside(name)].find(isShown) ?? (isNumber(value) ? (value === '10' ? '5' : '10') : '…')
+  const { answer, beats } = workingOut(line, name, value)
   const out = 1 + beats.length
   return {
     beats: [
       { on: ['name'], say: say`${name} is a box you already have, with something in it.` },
       ...beats,
       { on: ['='], say: say`${'='} throws out what was there…` },
-      { on: beats.length ? ['='] : ['value'], say: answer === '…' ? ['…and puts the answer in instead. The old value is gone.'] : say`…and puts ${answer} in instead. The old value is gone.` },
+      { on: beats.length ? ['='] : ['value'], say: answer === '…' ? ['…and puts the answer in instead. The old value is gone.'] : say`…and puts ${fit(answer, 24)} in instead. The old value is gone.` },
     ],
     draw: (beat) => (
       <Move x={200} y={140}>
@@ -245,9 +249,11 @@ const jobs: Record<string, string> = {
   '%': 'keeps what’s left over from dividing by',
 }
 
-/** A value to start from, and what comes out. The start is often a guess, so the words say “say”. */
+/** A value to start from, and what comes out. */
 function workOut(line: Line, sign: string, amount: string): [old: string, answer: string] {
-  const before = line.value(line.hole('name'))
+  const name = line.hole('name')
+  const [before, after] = [line.value(name), line.becomes(name)]
+  if (before && isPlain(after)) return [before, after]
   const added = isText(amount) ? amount : line.value(amount)
   if (isText(added) && sign === '+') {
     const old = isText(before) ? before : '"Hi"'
@@ -262,12 +268,15 @@ function changing(line: Line, sign: string, mark: string, amount: string, amount
   const name = line.hole('name')
   const [old, answer] = workOut(line, sign, amount)
   const known = isNumber(amount) || isText(amount)
+  const added = line.value(amount)
   const worked = !answer.includes(' ') || isText(answer)
+  // The start is only a guess if nothing in the program says what it is.
+  const isGuess = !line.value(name) || !(line.source(name) || line.becomes(name))
   return {
     beats: [
-      { on: ['name'], say: say`Say ${name} holds ${old}.` },
-      { on: amountOn, say: known ? say`${mark} takes it out and ${plain(jobs[sign]!)} ${amount}.` : say`${mark} takes it out and ${plain(jobs[sign]!)} what’s in ${amount}.` },
-      { on: ['name'], say: worked ? say`The answer, ${answer}, goes back in the same box.` : say`The answer goes back in ${name}, in place of the old value.` },
+      { on: ['name'], say: [isGuess ? 'Say ' : upFront(line, [name]), ...say`${name} holds ${fit(old, 24)}.`].filter(Boolean) },
+      { on: amountOn, say: known ? say`${mark} takes it out and ${plain(jobs[sign]!)} ${amount}.` : added ? say`${mark} takes it out and ${plain(jobs[sign]!)} what’s in ${amount}, which is ${fit(added, 24)}.` : say`${mark} takes it out and ${plain(jobs[sign]!)} what’s in ${amount}.` },
+      { on: ['name'], say: worked ? say`The answer, ${fit(answer, 24)}, goes back in the same box.` : say`The answer goes back in ${name}, in place of the old value.` },
     ],
     draw: (beat) => (
       <Move x={136} y={142}>
@@ -448,7 +457,10 @@ export const space: Sketch = (line) => {
 }
 
 export const append: Sketch = (line) => {
-  const [name, item] = [line.hole('list'), line.hole('item')]
+  const [name, code] = [line.hole('list'), line.hole('item')]
+  // What it comes to is at the end of the list once the line has run.
+  const last = isPlain(code) ? code : answerTo(line, code) || split(line.becomes(name).slice(1, -1)).at(-1)
+  const item = last && last !== '…' ? last : code
   const word = /\w+/.exec(line.pieces[1]?.text ?? '')?.[0] ?? 'add'
   const before = few(line.items(name) ?? ['…', '…'], 3)
   const isFirst = !before.length
@@ -456,7 +468,7 @@ export const append: Sketch = (line) => {
   return {
     beats: [
       { on: ['list'], say: isFirst ? say`${name} is a list you already have, with nothing in it yet.` : say`${name} is a list you already have.` },
-      { on: [1, 'item'], say: say`${word} makes a new place at the end, and puts ${item} in it.` },
+      { on: [1, 'item'], say: item === code ? say`${word} makes a new place at the end, and puts ${item} in it.` : say`${word} makes a new place at the end, and puts ${code} in it. That’s ${fit(item, 24)}.` },
       { on: ['list'], say: isFirst ? ['Now the list has one thing in it.'] : ['The list is one longer now. Everything else stayed where it was.'] },
     ],
     draw: (beat) => (

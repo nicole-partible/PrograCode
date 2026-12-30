@@ -29,6 +29,8 @@ export interface Step {
   round?: number
   /** Where in the code this statement starts, when a line can hold more than one. */
   at?: number
+  /** What the line itself put on the screen, without what the commands it ran put there. */
+  wrote?: string | null
 }
 
 export interface ProgramError {
@@ -48,6 +50,8 @@ export interface RunResult {
   /** Which parts of the output the person typed. */
   typed: [number, number][]
   question: string
+  /** The line that’s waiting for that answer. */
+  asks?: number | null
   truncated: boolean
   error: ProgramError | null
 }

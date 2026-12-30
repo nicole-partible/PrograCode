@@ -322,6 +322,9 @@ class Parser {
         return { type: start.text === 'break' ? 'BreakStatement' : 'ContinueStatement', ...this.base(start) }
       case 'try':
         return this.tryStatement()
+      case 'new':
+        // `new Dog("Rex").bark();` makes a thing without a box to keep it in.
+        return this.expressionStatement()
       case 'import':
       case 'package':
       case 'using':
@@ -530,7 +533,7 @@ class Parser {
 
     const type = this.type()
     const isKeywordType = !!type && this.dialect.types.has(type.name)
-    if (type && this.token.kind === 'name' && !this.is('instanceof', 'is', 'in')) {
+    if (type && this.token.kind === 'name' && !this.is(...(this.dialect.id === 'csharp' ? ['is', 'in'] : ['instanceof']))) {
       const after = this.peek()
       const looksRight = after.kind === 'end' || after.line > this.token.line || ['=', ';', ',', '(', '[', '{', ':', ')'].includes(after.text)
       if (looksRight || isKeywordType || hadModifiers) {

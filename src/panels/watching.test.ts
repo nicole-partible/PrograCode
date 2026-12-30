@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Found } from '../drawings/found'
 import { exampleProgram, readProgram } from '../drawings/program'
 import { languageById } from '../languages'
 import { onward, type Reading } from '../lib/reading'
@@ -29,6 +30,8 @@ function learner(text: string, { place = null, isCalm = false }: { place?: Place
     /** Goes on to a moment, as it does by itself. */
     see: (reading: Partial<Reading>, mode: Mode = 'play') => (now = { ...now, reading: { ...now.reading, ...reading }, mode }),
     write: (next: string) => (now = caughtUp(now, own(next, null), first, isCalm)),
+    /** The program has been tried out, so there’s more to tell about the same lines. */
+    learn: (found: Found) => (now = caughtUp(now, { ...now.own, program: readProgram(language, now.own.lines, language.explain(now.own.lines.join('\n')), found) }, first, isCalm)),
     click: (line: number) => put({ from: line - 1, to: line - 1, isHighlighted: false }),
     highlight: (from: number, to = from) => put({ from: from - 1, to: to - 1, isHighlighted: true }),
     pick: () => (now = { ...now, example: exampleProgram(language, language.shapes[3]!), reading: { line: 0, step: 1, scope: 'all', take: 9 } }),
@@ -166,6 +169,35 @@ describe('clicking on a line', () => {
     ana.see({}, 'step')
     ana.click(4)
     expect(ana.sees.mode).toBe('play')
+  })
+})
+
+describe('once the program has been tried out', () => {
+  const asking = 'name = input()\nprint("Hi", name)'
+  const ana = { kind: 'atom', type: 'str', text: "'Ana'" } as const
+  const step = (line: number, wrote: string | null) => ({ event: 'line' as const, line, func: null, frames: [{ id: 0, name: null, vars: [['name', ana]] as [string, typeof ana][] }], hidden: 0, out: 0, expr: null, filled: null, value: null, wrote })
+  const found: Found = { lines: asking.split('\n'), steps: [step(1, null), step(2, 'Hi Ana\n')], typed: new Map([[0, 'Ana']]), skipped: new Set(), madeUp: 2 }
+
+  it('stays where it was, and tells more', () => {
+    const ben = learner(asking)
+    ben.see({ line: 1, step: 1 }, 'pause')
+    ben.learn(found)
+    expect(ben.sees).toEqual({ line: 2, step: 1, says: 'There’s a box called name. It holds "Ana".', mode: 'pause' })
+    expect(ben.now.reading.take).toBe(0)
+  })
+
+  it('never ends up past the last step', () => {
+    const ben = learner(asking)
+    ben.see({ line: 1, step: 99 })
+    ben.learn(found)
+    expect(ben.sees.step).toBe(ben.now.own.program.stepsOf(1, false) - 1)
+  })
+
+  it('leaves an example alone', () => {
+    const ben = learner(asking)
+    ben.pick()
+    ben.learn(found)
+    expect(ben.sees).toMatchObject({ line: 'example', step: 1 })
   })
 })
 

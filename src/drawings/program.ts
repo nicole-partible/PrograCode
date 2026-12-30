@@ -4,6 +4,7 @@ import type { Track } from '../lib/reading'
 import { matchShape, type Part, type PartState, type Shape, withoutNote } from '../lib/shapes'
 import { sceneFor } from '.'
 import { factsAt } from './facts'
+import type { Found } from './found'
 import { exampleOf, type Line, readLine, say } from './line'
 import { anyBox, aNote, kindOf, shapeToDraw, wordsOnly } from './others'
 import type { Scene } from './scene'
@@ -223,7 +224,8 @@ function fitted(shape: Shape, text: string, comment: string, isTyped: boolean): 
   return again.complete ? { shape: shorter, parts: again.parts, complete: true } : { shape, parts, complete }
 }
 
-export function readProgram(language: Language, lines: string[], meanings: Meaning[]): Program {
+/** `found` is what trying the program told. Without it, only what the code itself says is known. */
+export function readProgram(language: Language, lines: string[], meanings: Meaning[], found: Found | null = null): Program {
   const statements = statementsOf(language, lines, meanings)
   const byLine = new Map(statements.map((statement) => [statement.from, statement]))
   const owners = new Map<number, number>()
@@ -245,7 +247,7 @@ export function readProgram(language: Language, lines: string[], meanings: Meani
     if (meaning && meaning.endLine - 1 > to && stillOpen(code).brackets.length > 1 && ending?.startsWith('}')) wholes.push(`${code}…${withoutNote(ending, language.comment)}`)
 
     const indent = /^\s*/.exec(lines[from]!)![0]
-    const facts = { ...factsAt(lines, from) }
+    const facts = factsAt(lines, from, found)
     // A line can be fine, even if nothing here knows what it means.
     const isUnknown = !!meaning?.incomplete && !isTyped && language.id !== 'python' && /[;{}]$/.test(code) && (!stillOpen(code).brackets.length || /\{$/.test(code))
     const isUnfinished = !!meaning?.incomplete && !isUnknown

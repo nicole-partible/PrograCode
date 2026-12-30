@@ -3,9 +3,10 @@ import { fileURLToPath } from 'node:url'
 import { loadPyodide } from 'pyodide'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { friendlyError } from './errors'
+import type { Limits } from '../../runner/recorder'
 import type { RunResult, Step, Value } from '../../runner/types'
 
-let trace: (source: string, inputs: string, seed: number, maxSteps?: number, seconds?: number) => string
+let trace: (source: string, inputs: string, seed: number, limits?: string) => string
 
 beforeAll(async () => {
   const python = await loadPyodide()
@@ -14,8 +15,8 @@ beforeAll(async () => {
   trace = space.get('run')
 }, 60_000)
 
-const run = (source: string, inputs: string[] = [], maxSteps = 1000, seconds = 5): RunResult =>
-  JSON.parse(trace(source, JSON.stringify(inputs), 1, maxSteps, seconds)) as RunResult
+const run = (source: string, inputs: string[] = [], limits: Limits = {}): RunResult =>
+  JSON.parse(trace(source, JSON.stringify(inputs), 1, JSON.stringify(limits))) as RunResult
 
 const text = (value: Value | undefined): string | undefined =>
   value?.kind === 'atom' ? value.text : value?.kind === 'list' ? `[${value.items.map(text).join(', ')}]` : undefined
@@ -112,13 +113,13 @@ describe('asking questions', () => {
 
 describe('programs that go wrong', () => {
   it('stops an endless loop', () => {
-    const result = run('while True:\n    x = 1', [], 50, 0.5)
+    const result = run('while True:\n    x = 1', [], { steps: 50, seconds: 0.5 })
     expect(result).toMatchObject({ status: 'stopped', reason: 'time', truncated: true })
     expect(result.steps).toHaveLength(50)
   })
 
   it('counts a one-line loop body every time round', () => {
-    expect(run('n = 0\nwhile True:\n    n += 1', [], 20, 0.5).steps.filter((step) => step.line === 3).length).toBeGreaterThan(8)
+    expect(run('n = 0\nwhile True:\n    n += 1', [], { steps: 20, seconds: 0.5 }).steps.filter((step) => step.line === 3).length).toBeGreaterThan(8)
   })
 
   it('stops endless printing', () => {
@@ -126,13 +127,13 @@ describe('programs that go wrong', () => {
   })
 
   it('finishes a long program but only keeps the first steps', () => {
-    const result = run('t = 0\nfor i in range(5000):\n    t += i\nprint(t)', [], 100)
+    const result = run('t = 0\nfor i in range(5000):\n    t += i\nprint(t)', [], { steps: 100 })
     expect(result).toMatchObject({ status: 'done', truncated: true, output: '12497500\n' })
     expect(result.steps).toHaveLength(100)
   })
 
   it('does not wait for sleep', () => {
-    expect(run('import time\nfor i in range(9):\n    time.sleep(1)\nprint("done")', [], 1000, 2).output).toBe('done\n')
+    expect(run('import time\nfor i in range(9):\n    time.sleep(1)\nprint("done")', [], { seconds: 2 }).output).toBe('done\n')
   })
 
   it('survives a function that calls itself forever, and still works afterwards', () => {
@@ -172,5 +173,30 @@ describe('programs that go wrong', () => {
     expect(status).toBe('error')
     expect(error!.line).toBe(line)
     expect(friendlyError(error!).title).toBe(title)
+  })
+})
+
+describe('trying a program out', () => {
+  it('writes each line down once, however long the loops are', () => {
+    const code = 'total = 0\nfor n in range(1000):\n    total += n\nprint(total)'
+    const result = run(code, [], { once: true, steps: 20 })
+    expect([result.status, result.output]).toEqual(['done', '499500\n'])
+    expect(new Set(lines(result))).toEqual(new Set([1, 2, 3, 4]))
+    expect(result.steps.find((step) => step.line === 4)!.wrote).toBe('499500\n')
+  })
+
+  it('types by itself, and says which line is waiting when it can’t', () => {
+    const code = 'name = input("Name? ")\nage = input("Age? ")\nprint(name, age)'
+    expect(run(code, [], { typing: { 1: ['Ana'] } })).toMatchObject({ status: 'input', asks: 2 })
+    expect(run(code, [], { typing: { 1: ['Ana'], 2: ['12'] } }).output).toMatch(/Ana 12\n$/)
+  })
+
+  it('leaves nothing behind, and can’t get out', () => {
+    const write = 'with open("trial.txt", "w") as file:\n    file.write("hi")\nprint(open("trial.txt").read())'
+    expect(run(write, [], { once: true }).output).toBe('hi\n')
+    expect(run('print(open("trial.txt").read())').error?.type).toBe('FileNotFoundError')
+    for (const name of ['js', 'pyodide_js', 'pyodide.http']) expect(run(`import ${name}`, [], { once: true }).error?.type).toBe('ModuleNotFoundError')
+    // The learner’s own run still can.
+    expect(run('import pyodide.http\nprint("ok")').output).toBe('ok\n')
   })
 })

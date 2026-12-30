@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { sceneFor } from '../drawings'
+import type { Found } from '../drawings/found'
 import { piecesAt, readLine } from '../drawings/line'
 import { exampleProgram, readProgram } from '../drawings/program'
 import { HEIGHT, WIDTH } from '../drawings/things'
@@ -18,6 +19,8 @@ interface Props {
   language: Language
   lines: string[]
   meanings: Meaning[]
+  /** What was in each box when the program was tried out. */
+  found: Found | null
   /** Where the learner last put the cursor, or what they highlighted. */
   place: Place | null
   /** Says which line of the code is being read, counted from 1. */
@@ -36,12 +39,12 @@ const FIRST = 450
 const LINGER = 2000
 
 /** The whole program, drawn and moving, line by line. It follows what the learner types and highlights. */
-export function AnimationPanel({ language, lines, meanings, place, onReading, onWhole }: Props) {
+export function AnimationPanel({ language, lines, meanings, found, place, onReading, onWhole }: Props) {
   const isCalm = usePrefersCalm()
   const top = useRef<HTMLDivElement>(null)
   const playButton = useRef<HTMLButtonElement>(null)
 
-  const program = useMemo(() => readProgram(language, lines, meanings), [language, lines, meanings])
+  const program = useMemo(() => readProgram(language, lines, meanings, found), [language, lines, meanings, found])
   const first = useMemo(() => exampleProgram(language, language.shapes[0]!), [language])
   const own = { program, lines, place }
   const [watching, setWatching] = useState(() => opened(own, first, isCalm))

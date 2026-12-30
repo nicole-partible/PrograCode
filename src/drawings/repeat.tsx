@@ -3,7 +3,7 @@ import { insideOf, type Line, listed as codes, plain, type Pointer, say } from '
 import { type Point, road } from './pen'
 import type { Beat, Scene, Sketch } from './scene'
 import { ABOVE_QUESTION, besideQuestion, Card, cardWidth, Crate, Lines, Marble, Move, Note, type Place, placeWidth, Question, Road, roomFor, Row, Tally } from './things'
-import { fit, isNumber, isText, split } from './words'
+import { fit, isNumber, isText, split, unquoted } from './words'
 
 /* Going round and round */
 
@@ -70,13 +70,18 @@ function Rounds({ item, row, values, places, round, isOver, isStarted = true }: 
 /** `for fruit in fruits`, and the same thing in every other language. */
 export const each: Sketch = (line) => {
   const [item, list] = [line.hole('item'), line.hole('list')]
-  const letters = isText(list) ? [...list.slice(1, -1)].map((letter) => `"${letter}"`) : null
-  const known = letters ?? line.goes ?? line.items(list)
-  const values = known ?? ['…', '…', '…']
-  const count = known && !known.includes('…') ? known.length : 0
-  const { lines, run } = insideOf(line)
+  const text = isText(list) ? list : line.value(list)
+  const quote = /^(python|javascript)$/.test(line.language) ? '"' : "'"
+  const letters = isText(text) ? [...unquoted(text)].map((letter) => `${quote}${letter}${quote}`) : null
   // JavaScript’s `for … in` goes through the names, and `for … of` through the things.
   const isNames = line.kind === 'each-name'
+  const known = line.goes ?? (isNames ? null : (letters ?? line.items(list)))
+  // Whatever it goes through, the first one is there once the loop has started.
+  const first = split(item).map(line.becomes)
+  const start = known ? known[0] : first.every(Boolean) ? first.join(', ') : ''
+  const values = known ?? [start || '…', '…', '…']
+  const count = known && !known.includes('…') ? known.length : 0
+  const { lines, run } = insideOf(line)
   // C++’s `auto&` isn’t a copy.
   const isCopy = !line.pieces.some(({ slot, text }) => slot === null && text.endsWith('&'))
   const [holds, holdsFirst] = isCopy ? ['holds', 'holds a copy of'] : ['stands for', 'stands for']
@@ -89,9 +94,9 @@ export const each: Sketch = (line) => {
     isKnown: !!known,
     intro: {
       on: ['list'],
-      say: isNames ? say`The loop goes through the names of the things in ${fit(list, 24)}, one at a time.` : letters ? ['The loop goes through the letters, one at a time.'] : count ? say`${fit(list, 24)} has ${plain(String(count))} ${plain(count === 1 ? 'thing' : 'things')} in it. The loop takes them one at a time.` : say`The loop goes through ${fit(list, 24)}, one thing at a time.`,
+      say: isNames ? say`The loop goes through the names of the things in ${fit(list, 24)}, one at a time.` : letters ? (text === list ? ['The loop goes through the letters, one at a time.'] : say`The loop goes through the letters in ${list}, one at a time.`) : count ? say`${fit(list, 24)} has ${plain(String(count))} ${plain(count === 1 ? 'thing' : 'things')} in it. The loop takes them one at a time.` : say`The loop goes through ${fit(list, 24)}, one thing at a time.`,
     },
-    first: known?.length ? say`First, ${item} ${plain(holdsFirst)} ${values[0]!}, and ${plain(lines)} ${plain(run)}.` : say`First, ${item} ${plain(holdsFirst)} the first one, and ${plain(lines)} ${plain(run)}.`,
+    first: start ? say`First, ${item} ${plain(holdsFirst)} ${fit(start, 24)}, and ${plain(lines)} ${plain(run)}.` : say`First, ${item} ${plain(holdsFirst)} the first one, and ${plain(lines)} ${plain(run)}.`,
     outro: ['There’s nothing left to take, so the program carries on below.'],
   })
 }

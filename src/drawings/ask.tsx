@@ -1,20 +1,17 @@
 import type { ReactNode } from 'react'
+import { likelyAnswers } from './likely'
 import { type Line, plain, say } from './line'
+import { pageOf, type Room } from './page'
 import { rect } from './pen'
 import type { Beat, Scene, Sketch } from './scene'
 import { onScreen } from './sums'
-import { Arrow, Card, cardWidth, Code, Crate, Cross, Drawn, Keyboard, Move, Note, Person, roomFor, Screen, Tag, widthOf } from './things'
+import { Arrow, Card, cardWidth, Code, Crate, Cross, Drawn, Keyboard, Move, Note, Person, roomFor, Rows, Screen, Tag, widthOf } from './things'
 import { fit, isNumber } from './words'
 
 /* Asking whoever is using the program */
 
-/** An answer someone might give, so there’s something to draw. */
-function likelyAnswer(about: string, isNumberWanted: boolean) {
-  if (isNumberWanted || /\b(age|old|year|how many|number|num|guess|score|count)\b/i.test(about)) return '12'
-  if (/name|who/i.test(about)) return 'Ana'
-  if (/colou?r/i.test(about)) return 'blue'
-  return /food|fruit|eat/i.test(about) ? 'mango' : 'hello'
-}
+/** An answer someone might give. If the program was tried with one, it’s the same, so the lines below go on with it. */
+const answerAt = (line: Line) => line.typed || likelyAnswers(line)[0]!
 
 /** What has happened by each beat. */
 type Stage = 'asked' | 'typed' | 'turned' | 'kept'
@@ -59,11 +56,16 @@ function OnlyFirst({ first, rest }: { first: string; rest: string }) {
   )
 }
 
+/** A longer question gets smaller letters, and then a second row. */
+const questionRooms: Room[] = [{ size: 17, width: 148, rows: 1 }, { size: 15, width: 148, rows: 1 }, { size: 13, width: 148, rows: 2 }]
+
 function asking({ question = '', name, answer, isText = true, steps }: { question?: string; name: string; answer: string; isText?: boolean; steps: Step[] }): Scene {
   const typed = `"${answer}"`
   const kept = isText ? typed : answer
   const turns = steps.some(({ stage }) => stage === 'turned')
-  const first = question ? 52 : 28
+  const asked = pageOf(question, questionRooms)
+  const isLong = asked.rows.length > 1
+  const first = !question ? 28 : isLong ? 56 : 52
   return {
     still: steps.findIndex(({ stage }) => stage === 'kept'),
     beats: steps,
@@ -75,8 +77,8 @@ function asking({ question = '', name, answer, isText = true, steps }: { questio
         <>
           <g transform="translate(28 22)">
             <Screen width={176} height={72}>
-              <Move x={14} y={22} hidden={now < 0 || !question}>
-                <Code start>{fit(question, 13)}</Code>
+              <Move x={14} y={isLong ? 17 : 22} hidden={now < 0 || !question}>
+                <Rows page={asked} gap={17} />
               </Move>
               <Move x={14} y={first} hidden={now < 1}>
                 <Code start>{fit(answer, 13)}</Code>
@@ -115,7 +117,7 @@ function asking({ question = '', name, answer, isText = true, steps }: { questio
   }
 }
 
-const question = (line: Line) => onScreen(line, line.hole('question')).trim()
+const question = (line: Line) => onScreen(line, line.hole('question')).replace(/\s+/g, ' ').trim()
 
 const shown: Step = { stage: 'asked', on: ['question'], say: ['The question shows up on the screen.'] }
 
@@ -126,7 +128,7 @@ export const input: Sketch = (line) => {
   return asking({
     question: asked,
     name,
-    answer: likelyAnswer(`${name} ${asked}`, false),
+    answer: answerAt(line),
     steps: [
       ...(hasQuestion ? [shown] : []),
       { stage: 'typed', on: [command], say: say`${command} makes the program wait until someone types an answer.` },
@@ -140,7 +142,7 @@ export const input: Sketch = (line) => {
 export const inputNumber: Sketch = (line) => {
   const [asked, name] = [question(line), line.hole('name')]
   const [command, turner] = line.language === 'python' ? ['input', line.pieces.some(({ text }) => text === 'float(') ? 'float' : 'int'] : ['prompt', 'Number']
-  const answer = turner === 'float' ? '2.5' : '12'
+  const answer = answerAt(line)
   return asking({
     question: asked,
     name,
@@ -161,7 +163,7 @@ export const readText: Sketch = (line) => {
   const command = line.language === 'java' ? 'nextLine' : 'ReadLine'
   return asking({
     name,
-    answer: likelyAnswer(name, false),
+    answer: answerAt(line),
     steps: [
       { stage: 'typed', on: [command], say: say`${command} makes the program wait until someone types a line.` },
       { stage: 'kept', on: ['=', 'name'], say: say`${'='} puts what they typed in ${name}.` },
@@ -179,7 +181,7 @@ export const readNumber: Sketch = (line) => {
   const turner = line.pieces.map(({ text }) => /Convert\.\w+/.exec(text)?.[0]).find(Boolean) ?? 'Parse'
   return asking({
     name,
-    answer: isDecimal ? '2.5' : '12',
+    answer: answerAt(line),
     isText: false,
     steps: command
       ? [
@@ -213,11 +215,11 @@ export const readNumber: Sketch = (line) => {
 export const scan: Sketch = (line) => {
   const name = line.hole('name')
   if (line.language === 'cpp') {
-    const answer = likelyAnswer(name, false)
+    const answer = answerAt(line)
     return asking({
       name,
       answer,
-      isText: !isNumber(answer),
+      isText: !isNumber(answer) || /string|char/.test(line.typeOf(name)),
       steps: [
         { stage: 'typed', on: [0], say: say`${'cin'} is the keyboard. The program waits until someone types an answer.` },
         { stage: 'kept', on: [0, 'name'], say: say`${'>>'} points the way it goes: into ${name}.` },
@@ -228,7 +230,7 @@ export const scan: Sketch = (line) => {
   const format = line.hole(0)
   const [code = '%d', letter = 'd'] = /%\d*l*([a-zA-Z])/.exec(format) ?? []
   const isWord = letter === 's'
-  const answer = isWord ? likelyAnswer(name, false) : letter === 'c' ? 'y' : /[fg]/.test(letter) ? '2.5' : '12'
+  const answer = answerAt(line)
   const kind = plain(isWord ? 'one word' : letter === 'c' ? 'one letter' : /[fg]/.test(letter) ? 'a number with a decimal point' : 'a whole number')
   const hasAnd = line.pieces.some((piece) => piece.text === '&')
   return asking({
@@ -250,7 +252,7 @@ export const readLine: Sketch = (line) => {
   const command = line.language === 'c' ? 'fgets' : 'getline'
   return asking({
     name,
-    answer: likelyAnswer(name, false) === 'Ana' ? 'Ana Cruz' : 'hi there',
+    answer: answerAt(line),
     steps: [
       { stage: 'typed', on: [0], say: say`${command} makes the program wait for a whole line, spaces and all.` },
       ...(size

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import type { Page } from './page'
 import { cog, type Point, rect, ring, sketch } from './pen'
 import { fit } from './words'
 
@@ -68,6 +69,16 @@ export function Code({ children, x = 0, y = 0, size = 17, start = false, soft = 
     </text>
   )
 }
+
+/** Some rows of code. The left end of the first one is 0, 0. */
+export const Rows = ({ page, gap }: { page: Page; gap: number }) =>
+  page.rows.flatMap((bits, row) =>
+    bits.map(({ text, x }) => (
+      <Code key={`${row} ${x}`} x={x} y={row * gap} size={page.size} start>
+        {text}
+      </Code>
+    )),
+  )
 
 export function Note({ children, x = 0, y = 0, start = false }: { children: string; x?: number; y?: number; start?: boolean }) {
   return (

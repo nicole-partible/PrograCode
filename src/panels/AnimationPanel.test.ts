@@ -14,7 +14,7 @@ afterEach(() => expect(log).not.toHaveBeenCalled())
 
 function open(id: string, code: string, place: Place | null = null) {
   const language = languageById(id)
-  const props = { language, lines: code.split('\n'), meanings: language.explain(code), place, onReading: () => {}, onWhole: () => {} }
+  const props = { language, lines: code.split('\n'), meanings: language.explain(code), found: null, place, onReading: () => {}, onWhole: () => {} }
   const page = renderToStaticMarkup(createElement(AnimationPanel, props)).replaceAll('&quot;', '"').replaceAll('&#x27;', "'")
   const [stage = '', gallery = ''] = page.split('<section class="gallery">')
   const words = (html: string) => html.replace(/<[^>]+>/g, '')
@@ -39,7 +39,7 @@ describe('the animation tab', () => {
     const { about, title, where, steps } = open('python', 'lives = 3\nprint(lives)', only(2))
     expect(about).toBe('Reading only line 2.Read every line')
     expect([title, where]).toEqual(['Show something', 'Line 2'])
-    expect(steps[1]).toBe('lives has no quotes, so it’s the name of a box. It looks inside.')
+    expect(steps[1]).toBe('lives has no quotes, so it’s the name of a box. It holds 3.')
     expect(open('python', 'a = 1\n\nb = 2\nc = 3\n', only(2, 5)).about).toBe('Reading only lines 3 and 4.Read every line')
     expect(open('python', 'a = 1\n\nb = 2\nc = 3\nd = 4', only(1, 4)).about).toBe('Reading only lines 1 to 4.Read every line')
     // All of it is the same as every line.

@@ -85,6 +85,9 @@ export function readLine(language: Language, wanted: Shape, typed?: Typed): Line
   }
 }
 
+/** Goes in front of what some boxes hold, when that’s only an example, or changes each time round. */
+export const upFront = (line: Line, names: string[]) => (names.some(line.isExample) ? 'Say ' : names.some(line.varies) ? 'The first time round, ' : '')
+
 /** What a block does when it’s all on one line, as in `if (x) return;`. Empty when its lines are below. */
 export const doneInline = ({ hole }: Line) => hole('then').replace(/\s*\}$/, '').replace(/;$/, '').trim()
 

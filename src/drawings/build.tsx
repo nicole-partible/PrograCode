@@ -116,7 +116,9 @@ export const makeCommand: Sketch = (line) => {
 
 export const giveBack: Sketch = (line) => {
   const value = line.hole('value')
-  const answer = answerTo(line, value) || '…'
+  // Python writes text with single quotes. Most people type the double ones.
+  const gave = line.language === 'python' ? line.gave.replace(/'([^'"\\]*)'/g, '"$1"') : line.gave
+  const answer = answerTo(line, value) || gave || '…'
   const isEmpty = !line.pieces.some((piece) => piece.slot === 'value')
   const stops: Beat = { on: [0], say: ['The function stops there. Lines after this one don’t run.'] }
   return {

@@ -50,12 +50,15 @@ function stepAbout(before: Program, after: Program, line: number): number | null
   return step < 0 ? null : step
 }
 
+/** The same step of the same line, once more is known about what’s in the boxes. Some lines have fewer steps then. */
+const stillAt = (program: Program, reading: Reading): Reading => ({ ...reading, step: Math.min(reading.step, program.stepsOf(reading.line, reading.scope === 'typed') - 1) })
+
 /** Goes along with whatever the learner did since the last time. */
 export function caughtUp(watching: Watching, own: Own, first: Program, isCalm: boolean): Watching {
   const { own: seen, example, mode } = watching
   const { program, lines, place } = own
-  const isEdited = program !== seen.program
-  if (!isEdited && place === seen.place) return watching
+  const isEdited = lines !== seen.lines
+  if (!isEdited && place === seen.place) return program === seen.program ? watching : { ...watching, own, reading: example ? watching.reading : stillAt(program, watching.reading) }
 
   if (!program.lines.length) return { ...watching, own, ...(example ? null : { example: first, reading: settled(start(first, 'all', watching.reading.take + 1), isCalm) }) }
   // An example stays until they move on in their own code.
