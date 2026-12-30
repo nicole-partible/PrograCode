@@ -9,21 +9,17 @@ import { matchShape } from './lib/shapes'
 import { load, save } from './lib/storage'
 import { AnimationPanel } from './panels/AnimationPanel'
 import { GuideDock } from './panels/GuideDock'
+import { Icon } from './panels/Icon'
 import { MeaningPanel } from './panels/MeaningPanel'
 import { Problems } from './panels/Problems'
 import { RunPanel, type Speed } from './panels/RunPanel'
 import { SyntaxPanel } from './panels/SyntaxPanel'
+import { type Tab, tabs } from './panels/tabs'
+import { UserGuide } from './panels/UserGuide'
+import { useTrial } from './panels/useTrial'
+import type { Place } from './panels/watching'
 import { Runner, type RunnerStatus } from './runner/runner'
 import type { RunResult, Step } from './runner/types'
-
-type Tab = 'meaning' | 'animation' | 'run' | 'syntax'
-
-const tabs: { id: Tab; label: string }[] = [
-  { id: 'meaning', label: 'What it means' },
-  { id: 'animation', label: 'Animation' },
-  { id: 'run', label: 'What it does' },
-  { id: 'syntax', label: 'Syntax' },
-]
 
 /** The tab the learner last chose, so another language or a run doesn’t lose their place. */
 const chosenTab = (): Tab => tabs.find(({ id }) => id === load('tab'))?.id ?? 'meaning'
@@ -47,6 +43,8 @@ export function Workspace({ language }: { language: Language }) {
   const [initialCode] = useState(() => load(codeKey(language)) ?? examples[0]!.code)
   const [code, setCode] = useState(initialCode)
   const [cursorLine, setCursorLine] = useState(1)
+  const [place, setPlace] = useState<Place | null>(null)
+  const [readLine, setReadLine] = useState<{ line: number } | null>(null)
   const [tab, setTab] = useState<Tab>(chosenTab)
   const [replaced, setReplaced] = useState<string | null>(null)
 
@@ -84,6 +82,7 @@ export function Workspace({ language }: { language: Language }) {
 
   // The shape of the line being typed
   const lines = useMemo(() => code.split('\n'), [code])
+  const found = useTrial(runner, language, lines, meanings, tab === 'animation' && failure === null)
   const lineText = lines[cursorLine - 1] ?? ''
   const match = useMemo(() => {
     const shape = detectShape(lines, cursorLine - 1)
@@ -111,6 +110,8 @@ export function Workspace({ language }: { language: Language }) {
     setPlaying(false)
     setTab((current) => (current === 'run' ? chosenTab() : current))
   }, [])
+
+  const markRead = useCallback((line: number | null) => setReadLine(line === null ? null : { line }), [])
 
   const run = useCallback(async (from: 'start' | 'end', previous?: Session, answer?: string) => {
     const source = previous?.source ?? latestCode.current
@@ -173,7 +174,7 @@ export function Workspace({ language }: { language: Language }) {
     <>
       <div className="tools">
         <label>
-          Example
+          <span>Example</span>
           <select value={currentExample} onChange={(event) => openExample(event.target.value)}>
             <option value="" disabled>
               Pick one to try
@@ -186,12 +187,15 @@ export function Workspace({ language }: { language: Language }) {
           </select>
         </label>
         <div className="actions">
-          <button onClick={() => run('start')} disabled={running || failure !== null}>
+          <button className="with-icon" onClick={() => run('start')} disabled={running || failure !== null}>
+            <Icon name="step" />
             Step through
           </button>
-          <button className="primary" onClick={() => run('end')} disabled={running || failure !== null} title="Ctrl + Enter">
+          <button className="primary with-icon" onClick={() => run('end')} disabled={running || failure !== null} title="Ctrl + Enter">
+            <Icon name="run" />
             {running ? 'Running…' : 'Run'}
           </button>
+          <UserGuide />
         </div>
       </div>
 
@@ -221,9 +225,11 @@ export function Workspace({ language }: { language: Language }) {
             initialCode={initialCode}
             problems={problems}
             ranLine={ranLine}
+            readLine={readLine}
             help={help}
             onChange={changeCode}
             onCursorLine={setCursorLine}
+            onPlace={setPlace}
             onShapeTyped={(shapeId) => setMemory((current) => typedShape(current, shapeId))}
             onRun={() => run('end')}
           />
@@ -272,7 +278,7 @@ export function Workspace({ language }: { language: Language }) {
           </div>
           <div className="panel" id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'meaning' && <MeaningPanel meanings={meanings} currentLine={cursorLine} onGoTo={goTo} />}
-            {tab === 'animation' && <AnimationPanel language={language} lines={lines} cursorLine={cursorLine} meaningOf={meaningOf} />}
+            {tab === 'animation' && <AnimationPanel language={language} lines={lines} meanings={meanings} found={found} place={place} onReading={markRead} onWhole={() => setPlace(null)} />}
             {tab === 'run' && (
               <RunPanel
                 language={language}
@@ -301,6 +307,16 @@ export function Workspace({ language }: { language: Language }) {
           </div>
         </div>
       </main>
+
+      <footer className="status">
+        <span className="status-runner" data-state={status}>
+          {{ loading: `Starting ${language.name}`, ready: `${language.name} is ready`, failed: `${language.name} couldn’t start` }[status]}
+        </span>
+        <span>
+          Line {cursorLine} of {lines.length}
+        </span>
+        {problems.length > 0 && <span>{problems.length === 1 ? '1 thing to fix' : `${problems.length} things to fix`}</span>}
+      </footer>
     </>
   )
 }

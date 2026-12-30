@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { factsAt } from './facts'
+import { classAround, factsAt, isInSwitch } from './facts'
 
 const value = (code: string, name: string) => {
   const lines = code.split('\n')
@@ -70,4 +70,62 @@ it('finds the cases of a switch, without those of one inside it', () => {
   const lines = ['switch (day) {', '  case 1:', '    switch (hour) {', '      case 9:', '        break;', '    }', '    break;', '  case 2:', '    break;', '}', 'switch (other) {', '  case 3:', '}']
   expect(factsAt(lines, 0).cases).toEqual(['1', '2'])
   expect(factsAt(['switch (day) {'], 0).cases).toEqual([])
+})
+
+it('finds the cases of a match, and leaves out the last resort', () => {
+  expect(factsAt(['match day:', '    case 1:', '        print("one")', '    case 2:', '        print("two")', '    case _:', '        print("many")', 'case = 3'], 0).cases).toEqual(['1', '2'])
+})
+
+it('finds the cases when the brace has a line of its own', () => {
+  expect(factsAt(['switch (day)', '{', '  case 1:', '    break;', '}', 'case 9:'], 0).cases).toEqual(['1'])
+})
+
+describe('the commands a program makes', () => {
+  const lines = ['def greet(name, times=2):', '    print(name)', '', 'greet("Ana", 3)', 'greet("Ben")']
+
+  it('knows what goes in, and where they’re first called', () => {
+    expect(factsAt(lines, 3).inputs('greet')).toBe('name, times=2')
+    expect(factsAt(lines, 0).callOf('greet')).toBe('greet("Ana", 3)')
+  })
+
+  it.each([
+    ['int add(int a, int b) {', 'add', 'int a, int b'],
+    ['const add = (a, b) => a + b;', 'add', 'a, b'],
+    ['function add(a) {', 'add', 'a'],
+    ['  bark(times) {', 'bark', 'times'],
+    ['  Dog(string n) : name(n) {}', 'Dog', 'string n'],
+  ])('reads %s', (line, command, inputs) => {
+    expect(factsAt([line, ''], 1).inputs(command)).toBe(inputs)
+  })
+
+  it('finds where a thing is made, whichever way that’s written', () => {
+    expect(factsAt(['class Dog:', 'rex = Dog("Rex")'], 0).callOf('Dog')).toBe('Dog("Rex")')
+    expect(factsAt(['class Dog {', 'Dog rex = new Dog("Rex");'], 0).callOf('Dog')).toBe('new Dog("Rex")')
+    expect(factsAt(['class Dog {', 'Dog rex("Rex");'], 0).callOf('Dog')).toBe('Dog rex("Rex")')
+  })
+
+  it.each(['', 'a b', '$', '(', 'print'])('copes with a command that nobody made: %s', (command) => {
+    expect(factsAt(lines, 3).inputs(command)).toBeNull()
+  })
+})
+
+describe('what a line is inside of', () => {
+  const lines = ['class Dog {', 'public:', '  Dog() {', '    name = "Rex";', '  }', '};', 'void run() {', '  switch (a) {', '    case 1:', '      break;', '  }', '  while (true) {', '    break;', '  }', '}']
+
+  it('knows the class around it', () => {
+    expect(lines.map((_, index) => classAround(lines, index)).map((name, index) => (name ? index : null)).filter((index) => index !== null)).toEqual([2, 3, 4])
+  })
+
+  it('tells the break of a switch from the break of a loop', () => {
+    expect([isInSwitch(lines, 9), isInSwitch(lines, 12)]).toEqual([true, false])
+  })
+})
+
+it.each([
+  ['ages = {"Ana": 9}', true],
+  ['Map<String, Integer> ages = new HashMap<>();', true],
+  ['var ages = new Dictionary<string, int>();', true],
+  ['ages = [9]', false],
+])('tells a table from a list: %s', (line, expected) => {
+  expect(factsAt([line, ''], 1).isTable('ages')).toBe(expected)
 })

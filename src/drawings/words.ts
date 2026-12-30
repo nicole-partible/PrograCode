@@ -1,6 +1,9 @@
 /** Shortens text that would run off a drawing. */
 export const fit = (text: string, most = 11) => ([...text].length > most ? `${[...text].slice(0, most - 1).join('')}…` : text)
 
+/** The little word in front of a name: a `Dog`, but an `Animal`. */
+export const anOrA = (name: string) => (/^[aeiou]/i.test(name) ? 'an' : 'a')
+
 /** Splits at commas, or another mark, that aren’t inside brackets or quotes. */
 export function split(text: string, mark = ','): string[] {
   const parts: string[] = []
@@ -39,7 +42,11 @@ export function closed(text: string): string {
   return (isEscaped ? text.slice(0, -1) : text) + quote + open.reverse().join('')
 }
 
+const TEXT = /^[a-zA-Z$@]{0,2}("""|'''|["'`])((?:(?!\1)[^\\]|\\.)*)\1$/
+
 /** One piece of text in quotes, and nothing else. */
-export const isText = (value: string) => /^[a-zA-Z$@]{0,2}(["'`])(?:(?!\1)[^\\]|\\.)*\1$/.test(value)
+export const isText = (value: string) => TEXT.test(value)
+/** Text without its quotes. */
+export const unquoted = (value: string) => TEXT.exec(value)?.[2] ?? value
 export const isNumber = (value: string) => /^-?\d+(\.\d+)?$/.test(value)
 export const isName = (value: string) => /^[A-Za-z_$][\w$.]*$/.test(value) && !/^(true|false|none|null|nullptr|undefined)$/i.test(value)

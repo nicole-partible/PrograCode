@@ -24,26 +24,26 @@ export function GuideDock(props: Props) {
   const { starters, match, level, mode, count, lineIsEmpty, closesBlock, meaning, onPeek, onMode, onStart } = props
   const shown = lineIsEmpty ? null : match
   return (
-    <section className="dock" aria-label="Syntax guide">
+    <section className="dock" aria-label="Syntax hints">
       <div className="dock-head">
-        {(lineIsEmpty || shown) && <h2 className="dock-title">{shown ? shown.shape.title : 'What should this line do?'}</h2>}
+        {(lineIsEmpty || shown) && <h2>{shown ? shown.shape.title : 'What should this line do?'}</h2>}
         <div className="dock-tools">
           {shown && level !== 'full' && !shown.complete && (
             <button className="quiet" onClick={onPeek}>
               Peek
             </button>
           )}
-          <select className="dock-mode" aria-label="Syntax guide" value={mode} onChange={(event) => onMode(event.target.value as HelpMode)}>
-            <option value="fade">Guide fades as I learn</option>
-            <option value="always">Guide always on</option>
-            <option value="off">Guide off</option>
+          <select className="dock-mode" aria-label="Syntax hints" value={mode} onChange={(event) => onMode(event.target.value as HelpMode)}>
+            <option value="fade">Hints fade as I learn</option>
+            <option value="always">Hints always on</option>
+            <option value="off">Hints off</option>
           </select>
         </div>
       </div>
       {lineIsEmpty && (
         <div className="starters">
           {starters.map((starter) => (
-            <button key={starter.label} className={`starter ink-${starter.concept}`} onClick={() => onStart(starter)}>
+            <button key={starter.label} className={`starter key of-${starter.concept}`} onClick={() => onStart(starter)}>
               {starter.label}
             </button>
           ))}
@@ -56,14 +56,14 @@ export function GuideDock(props: Props) {
           ) : meaning && !meaning.incomplete ? (
             <Words text={meaning.text} />
           ) : (
-            'Keep typing. The guide appears when it recognises the line.'
+            'Keep typing. Hints appear once the line is recognised.'
           )}
         </p>
       )}
       {shown && (
         <>
           {level === 'none' && !shown.complete ? (
-            <p className="dock-note">{mode === 'off' ? 'The guide is off. Peek if you get stuck.' : 'You’ve typed this one enough to know it. Try it from memory.'}</p>
+            <p className="dock-note">{mode === 'off' ? 'Hints are off. Peek if you get stuck.' : 'You’ve typed this one enough to know it. Try it from memory.'}</p>
           ) : (
             <ShapeStrip shape={shown.shape} parts={shown.parts} level={level} showHints />
           )}
@@ -82,7 +82,7 @@ function footnote({ shape, complete, parts }: ShapeMatch, level: HelpLevel, mode
   if (level === 'full') {
     if (mode !== 'fade') return 'Tab adds the next solid piece.'
     const left = TIMES_PER_LEVEL - count
-    if (left <= 0) return 'Here’s the whole line again. The guide will help a little longer with this one.'
+    if (left <= 0) return 'Here’s the whole line again. Hints will stay a little longer for this one.'
     return `Tab adds the next solid piece. Type it yourself ${left} more ${left === 1 ? 'time' : 'times'} and this fades.`
   }
   return level === 'part' ? 'Some pieces are hidden now. Can you remember them?' : ''

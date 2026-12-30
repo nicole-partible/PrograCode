@@ -24,6 +24,13 @@ describe('programs do what they do for real', () => {
   })
 })
 
+it.each(['java', 'csharp'] as const)('makes a thing and uses it on one line: %s', (id) => {
+  const shows = id === 'java' ? 'System.out.println(name);' : 'Console.WriteLine(name);'
+  const dog = `class Dog {\n  public string name;\n  public Dog(string name) { this.name = name; }\n  public void bark() { ${shows} }\n}`
+  const code = id === 'java' ? `${dog.replaceAll('string', 'String')}\nclass Main {\n  public static void main(String[] args) {\n    new Dog("Ana").bark();\n  }\n}` : `new Dog("Ana").bark();\n${dog}`
+  expect(runProgram(code, dialects[id], [], 1)).toMatchObject({ error: null, output: 'Ana\n' })
+})
+
 describe('whose boxes are whose', () => {
   const output = (id: Dialect['id'], source: string) => {
     const { error, output } = runProgram(source, dialects[id], [], 1)

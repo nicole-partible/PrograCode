@@ -6,11 +6,15 @@ helps, the line's expression with the real values filled in.
 
 import ast
 import builtins
+import contextlib
 import copy
 import io
 import json
+import os
 import random
+import shutil
 import sys
+import tempfile
 import time
 import types
 
@@ -20,6 +24,8 @@ MAX_DEPTH = 3
 MAX_TEXT = 80
 MAX_FRAMES = 8
 MAX_OUTPUT = 20_000
+# How often a run types by itself, so a program that never stops asking still ends.
+MOST_TYPED = 40
 
 SIMPLE = (int, float, bool, str, complex, type(None))
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
@@ -40,6 +46,7 @@ class Output(io.StringIO):
         self.length += len(text)
         if self.length > MAX_OUTPUT:
             self.recorder.stop("output")
+        self.recorder.wrote(text)
         return super().write(text)
 
 
@@ -159,10 +166,23 @@ def fill_in_statement(statement, frame):
     return None, None
 
 
+def is_shown(code):
+    """Whether this is the program, or a function in it, and not a lambda or something from a toolkit."""
+    return code.co_filename == PROGRAM and (code.co_name == "<module>" or not code.co_name.startswith("<"))
+
+
 class Recorder:
-    def __init__(self, tree, inputs, max_steps, seconds):
+    def __init__(self, tree, inputs, steps=1000, seconds=5.0, once=False, typing=None):
         self.inputs = inputs
-        self.max_steps = max_steps
+        self.max_steps = steps
+        # Writes each line down only the first time it runs, which is enough to know what was in the boxes.
+        self.once = once
+        # For a run nobody is watching: what to type at each line that asks. When a line asks again, it gets the next one.
+        self.typing = typing or {}
+        self.turns = {}
+        self.seen = set()
+        self.waiting = set()
+        self.busy = {}
         self.deadline = time.monotonic() + seconds
         self.events = []
         self.output = Output(self)
@@ -170,6 +190,7 @@ class Recorder:
         self.used = 0
         self.stopped = None
         self.question = ""
+        self.asks = None
         self.truncated = False
         self.serials = {}
         self.next_serial = 0
@@ -195,15 +216,46 @@ class Recorder:
 
     def input(self, prompt=""):
         self.output.write(str(prompt))
-        if self.used >= len(self.inputs):
-            self.question = str(prompt)
+        line = sys._getframe(1).f_lineno
+        line = self.statements[line].lineno if line in self.statements else line
+        answer = self.inputs[self.used] if self.used < len(self.inputs) else self.typed_by_itself(line)
+        if answer is None:
+            self.question, self.asks = str(prompt), line
             self.stop("input")
-        answer = self.inputs[self.used]
         self.used += 1
         start = self.output.length
         self.output.write(answer + "\n")
         self.typed.append([start, start + len(answer)])
         return answer
+
+    def typed_by_itself(self, line):
+        choices = self.typing.get(str(line))
+        if not choices or self.used >= MOST_TYPED:
+            return None
+        turn = self.turns.get(line, 0)
+        self.turns[line] = turn + 1
+        return choices[turn % len(choices)]
+
+    def wrote(self, text):
+        """Puts what lands on the screen down to the line that's busy."""
+        frame = sys._getframe(2)
+        while frame is not None and not is_shown(frame.f_code):
+            frame = frame.f_back
+        entry = self.busy.get(id(frame))
+        if entry is not None:
+            entry["wrote"] = entry.get("wrote", "") + text
+
+    def is_news(self, event, line, serial):
+        if not self.once or event == "end":
+            return True
+        is_new = (event, line) not in self.seen
+        # The step after a new one shows what that one changed.
+        is_next = serial in self.waiting
+        self.waiting.discard(serial)
+        if is_new:
+            self.seen.add((event, line))
+            self.waiting.add(serial)
+        return is_new or is_next
 
     def trace(self, frame, event, arg):
         code = frame.f_code
@@ -249,11 +301,15 @@ class Recorder:
         self.record(frame, "line", line, statement=statement)
 
     def record(self, frame, event, line, statement=None, **extra):
+        self.busy.pop(id(frame), None)
+        serial = self.serials[id(frame)]
+        if not self.is_news(event, line, serial):
+            return
         # One extra event is kept, because it holds the result of the last step.
         if len(self.events) > self.max_steps:
             self.truncated = True
             return
-        entry = {"event": event, "line": line, "frame": self.serials[id(frame)], "out": self.output.length, **extra}
+        entry = {"event": event, "line": line, "frame": serial, "out": self.output.length, **extra}
         entry["func"] = None if frame.f_code.co_name == "<module>" else frame.f_code.co_name
         entry["frames"], entry["hidden"] = self.snapshot(frame)
         if statement is not None:
@@ -261,13 +317,14 @@ class Recorder:
                 entry["expr"], entry["filled"] = fill_in_statement(statement, frame)
             except Exception:
                 entry["expr"], entry["filled"] = None, None
+        if event == "line":
+            self.busy[id(frame)] = entry
         self.events.append(entry)
 
     def snapshot(self, frame):
         stack = []
         while frame is not None:
-            code = frame.f_code
-            if code.co_filename == PROGRAM and (code.co_name == "<module>" or not code.co_name.startswith("<")):
+            if is_shown(frame.f_code):
                 stack.append(frame)
             frame = frame.f_back
         hidden = max(0, len(stack) - MAX_FRAMES)
@@ -302,6 +359,7 @@ class Recorder:
                 "expr": event.get("expr"),
                 "filled": event.get("filled"),
                 "value": event.get("value"),
+                "wrote": event.get("wrote"),
             }
             if event["event"] == "line":
                 statement = self.statements.get(event["line"])
@@ -364,7 +422,30 @@ def runtime_problem(error):
     return {"type": type(error).__name__, "message": str(error), "line": line}
 
 
-def run(source, inputs_json, seed, max_steps=1000, seconds=5.0):
+# Ways out of the program: into the page, and onto the internet.
+OUTSIDE = ("js", "pyodide_js", "pyodide.http")
+
+
+class TryingOut:
+    """A program that's only being tried out gets a copy of the files and can't reach the page, so it leaves nothing behind."""
+
+    def __enter__(self):
+        self.home = os.getcwd()
+        self.folder = tempfile.mkdtemp()
+        shutil.copytree(self.home, self.folder, dirs_exist_ok=True)
+        os.chdir(self.folder)
+        self.outside = {name: sys.modules[name] for name in OUTSIDE if name in sys.modules}
+        sys.modules.update(dict.fromkeys(OUTSIDE))
+
+    def __exit__(self, *problem):
+        os.chdir(self.home)
+        shutil.rmtree(self.folder, ignore_errors=True)
+        for name in OUTSIDE:
+            del sys.modules[name]
+        sys.modules.update(self.outside)
+
+
+def run(source, inputs_json, seed, limits_json="{}"):
     empty = {"status": "error", "steps": [], "output": "", "typed": [], "question": "", "truncated": False, "error": None}
     try:
         tree = ast.parse(source, PROGRAM)
@@ -372,7 +453,7 @@ def run(source, inputs_json, seed, max_steps=1000, seconds=5.0):
     except (SyntaxError, ValueError, RecursionError) as error:
         return json.dumps({**empty, "error": syntax_problem(error)})
 
-    recorder = Recorder(tree, json.loads(inputs_json), max_steps, seconds)
+    recorder = Recorder(tree, json.loads(inputs_json), **json.loads(limits_json))
     tools = dict(vars(builtins))
     tools["input"] = recorder.input
     space = {"__name__": "__main__", "__builtins__": tools}
@@ -382,8 +463,9 @@ def run(source, inputs_json, seed, max_steps=1000, seconds=5.0):
     sys.stdout, sys.stderr, time.sleep = recorder.output, recorder.output, lambda seconds: None
     random.seed(seed)
     try:
-        sys.settrace(recorder.trace)
-        exec(code, space)
+        with TryingOut() if recorder.once else contextlib.nullcontext():
+            sys.settrace(recorder.trace)
+            exec(code, space)
     except Stop:
         pass
     except SystemExit:
@@ -410,6 +492,7 @@ def run(source, inputs_json, seed, max_steps=1000, seconds=5.0):
             "output": recorder.output.getvalue(),
             "typed": recorder.typed,
             "question": recorder.question,
+            "asks": recorder.asks,
             "truncated": recorder.truncated,
             "error": error,
         }

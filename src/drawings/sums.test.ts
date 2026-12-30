@@ -50,7 +50,7 @@ describe('what shows up on the screen', () => {
     ['"say \\"hi\\""', 'say "hi"'],
     ['other', '…'],
     ['len(name)', '…'],
-    ['"Hi", name, sep="-"', 'Hi Ana'],
+    ['"Hi", name, sep="-"', 'Hi-Ana'],
   ])('python: %s', (code, shown) => {
     expect(onScreen(python, code)).toBe(shown)
   })

@@ -1,9 +1,9 @@
-import { type Line, plain, say } from './line'
+import { type Line, plain, say, upFront } from './line'
 import { rect } from './pen'
 import type { Beat, Sketch } from './scene'
 import { answerTo, work } from './sums'
 import { Arrow, Card, cardWidth, Code, Crate, Cross, Drawn, Lock, Move, Note, type Place, placeWidth, roomFor, Row, Tag, widthOf } from './things'
-import { fit, isName, isNumber, isText, split } from './words'
+import { anOrA, fit, isName, isNumber, isText, split } from './words'
 
 /* Making a box, and changing what's in it */
 
@@ -17,29 +17,38 @@ const holds: [RegExp, string][] = [
 
 /** Takes `public static final int` apart: the type itself, and the word that locks the box. */
 function typeOf(lead: string) {
-  const type = lead.replace(/\b(public|private|protected|static|final|const|readonly)\b/g, '').replace(/\[\]|\*/g, '').trim()
+  const type = lead.replace(/\b(public|private|protected|static|final|const|readonly)\b/g, '').replace(/\[\]|[*?]/g, '').trim()
   return { type, kind: holds.find(([pattern]) => pattern.test(type))?.[1], lock: /\b(final|const|readonly)\b/.exec(lead)?.[0] ?? '' }
 }
 
-function newBox({ language, lead }: Line, name: string): Beat {
+/** `self.name` in Python, and `this.name` everywhere else. */
+const isItsOwn = (name: string) => /^(self|this)(\.|->)/.test(name)
+const itsOwn = ({ owner }: Line, name: string) => (owner ? say`${name} is a box that this ${owner} keeps for itself.` : say`${name} is a box that this thing keeps for itself.`)
+
+function newBox(line: Line, name: string): Beat {
+  const { language, lead } = line
   const { type, kind, lock } = typeOf(lead)
+  if (isItsOwn(name)) return { on: ['name'], say: itsOwn(line, name) }
   if (!lead) return { on: ['name'], say: say`${name} is the name on the box. If there isn’t one called that yet, Python makes it.` }
   const on = [0, 'name']
   if (language === 'javascript') return { on, say: say`${lead} makes a new box, and you name it ${name}.` }
   if (kind) return { on, say: say`${type} makes a box for ${plain(kind)}, and you name it ${name}.` }
   if (/^(var|auto)?$/.test(type)) return { on, say: say`${type || lock} makes a box and works out what kind it is. You name it ${name}.` }
-  return { on, say: say`This makes a box for a ${type}, and you name it ${name}.` }
+  return { on, say: say`This makes a box for ${plain(anOrA(type))} ${type}, and you name it ${name}.` }
 }
 
 /** Whether some code is already a value, or has to be worked out first. */
 const isPlain = (code: string) => isNumber(code) || isText(code) || /^(true|false|none|null|'.')$/i.test(code)
+/** Whether a value can be written down. A thing that a class made can’t. */
+const isShown = (value: string) => isPlain(value) || /^[[{(]/.test(value)
 
 /** The step before `=`, for anything that isn’t a plain value yet. */
-function workingOut(line: Line, value: string): { answer: string; beats: Beat[] } {
+function workingOut(line: Line, name: string, value: string): { answer: string; beats: Beat[] } {
   if (isPlain(value)) return { answer: value, beats: [] }
-  const answer = answerTo(line, value)
-  if (isName(value)) return { answer: answer || '…', beats: [{ on: ['value'], say: answer ? say`It looks in ${value}, and copies what’s there: ${answer}.` : say`It looks in ${value}, and copies what’s there.` }] }
-  return { answer: answer || '…', beats: [{ on: ['value'], say: answer ? say`It works out ${value} first. That’s ${answer}.` : say`It works out ${value} first.` }] }
+  const answer = answerTo(line, value) || [line.becomes(name)].find(isShown)
+  const told = fit(answer ?? '', 24)
+  if (isName(value)) return { answer: answer ?? '…', beats: [{ on: ['value'], say: told ? say`It looks in ${value}, and copies what’s there: ${told}.` : say`It looks in ${value}, and copies what’s there.` }] }
+  return { answer: answer ?? '…', beats: [{ on: ['value'], say: told ? say`It works out ${value} first. That’s ${told}.` : say`It works out ${value} first.` }] }
 }
 
 /** A sum that turns into its answer. */
@@ -59,25 +68,29 @@ function Turning({ from, to, isDone, tone }: { from: string; to: string; isDone:
 
 export const store: Sketch = (line) => {
   const [name, value] = [line.hole('name'), line.hole('value') || line.hole(1)]
+  // C++ also has `int age{9};`, without the `=`.
+  const mark = line.pieces.some(({ slot, text }) => slot === null && text === '{') ? '{' : '='
   const { lock } = typeOf(line.lead)
-  const { answer, beats } = workingOut(line, value)
+  const { answer, beats } = workingOut(line, name, value)
   // Which beat drops the value in the box, and the one after that.
   const inside = 1 + beats.length
   const after = inside + 1
   const isKnown = answer !== '…'
-  const half = roomFor(answer) / 2
+  const told = fit(answer, 24)
+  const label = widthOf(fit(name))
+  const half = Math.max(roomFor(answer), label + 26) / 2
   // A wide box moves over, to leave room for what comes after it.
-  const x = half > 60 ? half + 22 : 134
-  const means = 398 - cardWidth(answer) / 2 - 22
+  const x = half > 60 ? half + 28 : 134
+  const means = 388 - Math.max(cardWidth(answer), label) / 2
   return {
     still: inside,
     beats: [
       newBox(line, name),
       ...beats,
-      { on: ['=', ...(beats.length ? [] : ['value'])], say: isKnown ? say`${'='} puts ${answer} inside.` : say`${'='} puts the answer inside.` },
+      { on: [mark, ...(beats.length ? [] : ['value'])], say: isKnown ? say`${mark === '{' ? '{ }' : '='} puts ${told} inside.` : say`${mark === '{' ? '{ }' : '='} puts the answer inside.` },
       lock
         ? { on: [0], say: say`${lock} locks the box. Trying to put something else in it later is an error.` }
-        : { on: ['name'], say: isKnown ? say`From now on, ${name} means ${answer}, until you put something else in it.` : say`From now on, ${name} means that, until you put something else in it.` },
+        : { on: ['name'], say: isKnown ? say`From now on, ${name} means ${told}, until you put something else in it.` : say`From now on, ${name} means that, until you put something else in it.` },
     ],
     draw: (beat) => (
       <>
@@ -145,7 +158,7 @@ export const text: Sketch = (line) => {
           <Move toss x={beat < 2 ? 140 : beat < 3 ? 0 : -end * 0.4} y={beat < 2 ? -90 : -15} scale={beat < 2 ? 1 : 0.8} hidden={beat < 1}>
             {tiles.map((letter, index) => (
               <Move key={index} x={(index - (tiles.length - 1) / 2) * 25} after={beat === 1 ? index * 90 : 0} y={beat < 1 ? -16 : 0}>
-                <Drawn d={rect(-12, -16, 24, 32, index + 2)} tone="pen" off={2} />
+                <Drawn d={rect(-12.5, -16, 25, 32, 0)} tone="pen" />
                 <Code>{letter}</Code>
               </Move>
             ))}
@@ -156,7 +169,7 @@ export const text: Sketch = (line) => {
               <Code size={26}>”</Code>
             </Move>
             <Move x={wide / 2 + (beat < 3 ? 30 : 12)} hidden={beat < 3}>
-              <Drawn d={rect(-9, -16, 18, 32, 9)} tone="soft" off={2} />
+              <Drawn d={rect(-9, -16, 18, 32, 0)} tone="soft" />
               <Code size={12}>\0</Code>
             </Move>
           </Move>
@@ -166,20 +179,31 @@ export const text: Sketch = (line) => {
   }
 }
 
+/** What a box holds before anything has been put in it. */
+function atFirst({ language, lead }: Line): { say: Beat['say']; inside: string; isReady?: boolean } {
+  const { type, kind } = typeOf(lead)
+  if (language === 'javascript') return { say: say`Nothing has been put in it yet, so all it says is ${'undefined'}.`, inside: 'undefined' }
+  if (language === 'java' || language === 'csharp') return { say: ['There’s no value in it yet.'], inside: '' }
+  if (language === 'cpp' && type === 'string') return { say: ['It’s ready, but there are no letters in it yet.'], inside: '""', isReady: true }
+  if (language === 'cpp' && !kind) return { say: say`There’s a new ${type} in it, ready to use.`, inside: type, isReady: true }
+  return { say: ['There’s no value yet, so what’s in it is leftover junk.'], inside: '?' }
+}
+
 export const empty: Sketch = (line) => {
   const name = line.hole('name')
+  const { say: first, inside, isReady } = atFirst(line)
   return {
     beats: [
       newBox(line, name),
-      { on: [';'], say: ['There’s no value yet, so what’s in it is leftover junk.'] },
-      { on: ['name'], say: say`Put something in ${name} before you use it.` },
+      { on: [line.pieces.length - 1], say: first },
+      { on: ['name'], say: isReady ? say`Now you can put something else in ${name}.` : say`Put something in ${name} before you use it.` },
     ],
     draw: (beat) => (
       <>
         <Move x={200} y={beat < 0 ? 70 : 134} hidden={beat < 0}>
-          <Crate name={name}>
-            <Move y={beat < 1 ? 14 : -14} hidden={beat < 1} turn={beat < 1 ? 0 : -6}>
-              <Card text="?" tone="soft" />
+          <Crate name={name} least={roomFor(inside)}>
+            <Move y={beat < 1 ? 14 : -14} hidden={beat < 1} turn={beat < 1 || isReady ? 0 : -6}>
+              {inside ? <Card text={inside} tone="soft" /> : <path className="pen-line pen-open" d={rect(-24, -16, 48, 32)} />}
             </Move>
           </Crate>
         </Move>
@@ -191,15 +215,16 @@ export const empty: Sketch = (line) => {
 
 export const set: Sketch = (line) => {
   const [name, value] = [line.hole('name'), line.hole('value')]
-  const old = line.value(name) || (isNumber(value) ? (value === '10' ? '5' : '10') : '…')
-  const { answer, beats } = workingOut(line, value)
+  if (isItsOwn(name)) return store(line)
+  const old = [line.inside(name)].find(isShown) ?? (isNumber(value) ? (value === '10' ? '5' : '10') : '…')
+  const { answer, beats } = workingOut(line, name, value)
   const out = 1 + beats.length
   return {
     beats: [
       { on: ['name'], say: say`${name} is a box you already have, with something in it.` },
       ...beats,
       { on: ['='], say: say`${'='} throws out what was there…` },
-      { on: beats.length ? ['='] : ['value'], say: answer === '…' ? ['…and puts the answer in instead. The old value is gone.'] : say`…and puts ${answer} in instead. The old value is gone.` },
+      { on: beats.length ? ['='] : ['value'], say: answer === '…' ? ['…and puts the answer in instead. The old value is gone.'] : say`…and puts ${fit(answer, 24)} in instead. The old value is gone.` },
     ],
     draw: (beat) => (
       <Move x={200} y={140}>
@@ -224,9 +249,11 @@ const jobs: Record<string, string> = {
   '%': 'keeps what’s left over from dividing by',
 }
 
-/** A value to start from, and what comes out. The start is often a guess, so the words say “say”. */
+/** A value to start from, and what comes out. */
 function workOut(line: Line, sign: string, amount: string): [old: string, answer: string] {
-  const before = line.value(line.hole('name'))
+  const name = line.hole('name')
+  const [before, after] = [line.value(name), line.becomes(name)]
+  if (before && isPlain(after)) return [before, after]
   const added = isText(amount) ? amount : line.value(amount)
   if (isText(added) && sign === '+') {
     const old = isText(before) ? before : '"Hi"'
@@ -241,12 +268,15 @@ function changing(line: Line, sign: string, mark: string, amount: string, amount
   const name = line.hole('name')
   const [old, answer] = workOut(line, sign, amount)
   const known = isNumber(amount) || isText(amount)
+  const added = line.value(amount)
   const worked = !answer.includes(' ') || isText(answer)
+  // The start is only a guess if nothing in the program says what it is.
+  const isGuess = !line.value(name) || !(line.source(name) || line.becomes(name))
   return {
     beats: [
-      { on: ['name'], say: say`Say ${name} holds ${old}.` },
-      { on: amountOn, say: known ? say`${mark} takes it out and ${plain(jobs[sign]!)} ${amount}.` : say`${mark} takes it out and ${plain(jobs[sign]!)} what’s in ${amount}.` },
-      { on: ['name'], say: worked ? say`The answer, ${answer}, goes back in the same box.` : say`The answer goes back in ${name}, in place of the old value.` },
+      { on: ['name'], say: [isGuess ? 'Say ' : upFront(line, [name]), ...say`${name} holds ${fit(old, 24)}.`].filter(Boolean) },
+      { on: amountOn, say: known ? say`${mark} takes it out and ${plain(jobs[sign]!)} ${amount}.` : added ? say`${mark} takes it out and ${plain(jobs[sign]!)} what’s in ${amount}, which is ${fit(added, 24)}.` : say`${mark} takes it out and ${plain(jobs[sign]!)} what’s in ${amount}.` },
+      { on: ['name'], say: worked ? say`The answer, ${fit(answer, 24)}, goes back in the same box.` : say`The answer goes back in ${name}, in place of the old value.` },
     ],
     draw: (beat) => (
       <Move x={136} y={142}>
@@ -275,8 +305,10 @@ export const change: Sketch = (line) => {
 }
 
 export const increment: Sketch = (line) => {
-  const mark = line.pieces[1]?.text === '--' ? '--' : '++'
-  return changing(line, mark[0]!, mark, '1', [1])
+  // `score++` and `++score` do the same thing here.
+  const at = line.pieces.findIndex(({ slot, text }) => slot === null && /^(\+\+|--)$/.test(text))
+  const mark = line.pieces[at]?.text ?? '++'
+  return changing(line, mark[0]!, mark, '1', [at])
 }
 
 /* Lists */
@@ -293,12 +325,15 @@ export const list: Sketch = (line) => {
   const drawn = few(items)
   const width = placeWidth(drawn)
   if (!items.length) {
+    const marks = line.pieces.some(({ slot, text }) => slot === null && text.includes('{')) ? '{}' : '[]'
     return {
       beats: [
         { on: ['name'], say: say`${name} is a list: a row of places, side by side.` },
         { on: ['='], say: ['There’s nothing between the brackets, so it starts empty.'] },
+        // Everywhere else, a list stays as long as it is.
+        ...(line.language === 'python' || line.language === 'javascript' ? [{ on: ['name'], say: ['It gets longer each time you add something.'] }] : []),
       ],
-      draw: (beat) => <Growing name={name} beat={beat} />,
+      draw: (beat) => <Growing name={name} beat={beat} marks={marks} />,
     }
   }
   return {
@@ -325,7 +360,7 @@ export const list: Sketch = (line) => {
 }
 
 /** An empty list with room to grow. */
-function Growing({ name, beat, type }: { name: string; beat: number; type?: string }) {
+function Growing({ name, beat, type, marks = '' }: { name: string; beat: number; type?: string; marks?: string }) {
   return (
     <>
       <Move x={92} y={78} hidden={beat < 0}>
@@ -339,6 +374,11 @@ function Growing({ name, beat, type }: { name: string; beat: number; type?: stri
       <g transform="translate(200 130)">
         <Row width={72} places={[0, 1, 2].map((index): Place => ({ text: '', open: true, missing: index > 0 ? beat < 2 : beat < 0, after: index * 250 }))} />
       </g>
+      {[...marks].map((mark, index) => (
+        <Move key={mark} x={index ? (beat < 2 ? 178 : 322) : 78} y={beat < 1 ? 100 : 140} hidden={beat < 1}>
+          <Code size={38}>{mark}</Code>
+        </Move>
+      ))}
       <Arrow d="M112 178C160 190 240 190 284 178" tip={[288, 177]} turn={-14} drawn={beat >= 2} />
     </>
   )
@@ -417,7 +457,10 @@ export const space: Sketch = (line) => {
 }
 
 export const append: Sketch = (line) => {
-  const [name, item] = [line.hole('list'), line.hole('item')]
+  const [name, code] = [line.hole('list'), line.hole('item')]
+  // What it comes to is at the end of the list once the line has run.
+  const last = isPlain(code) ? code : answerTo(line, code) || split(line.becomes(name).slice(1, -1)).at(-1)
+  const item = last && last !== '…' ? last : code
   const word = /\w+/.exec(line.pieces[1]?.text ?? '')?.[0] ?? 'add'
   const before = few(line.items(name) ?? ['…', '…'], 3)
   const isFirst = !before.length
@@ -425,7 +468,7 @@ export const append: Sketch = (line) => {
   return {
     beats: [
       { on: ['list'], say: isFirst ? say`${name} is a list you already have, with nothing in it yet.` : say`${name} is a list you already have.` },
-      { on: [1, 'item'], say: say`${word} makes a new place at the end, and puts ${item} in it.` },
+      { on: [1, 'item'], say: item === code ? say`${word} makes a new place at the end, and puts ${item} in it.` : say`${word} makes a new place at the end, and puts ${code} in it. That’s ${fit(item, 24)}.` },
       { on: ['list'], say: isFirst ? ['Now the list has one thing in it.'] : ['The list is one longer now. Everything else stayed where it was.'] },
     ],
     draw: (beat) => (
@@ -447,6 +490,13 @@ export const append: Sketch = (line) => {
 
 export const item: Sketch = (line) => {
   const [name, position, value] = [line.hole('list'), line.hole('position'), line.hole('value')]
+  if (isText(position) || line.isTable(name)) {
+    return newRow(name, position, value, [
+      { on: ['list'], say: say`${name} is a table you already have.` },
+      { on: ['position', 'value'], say: say`This adds a row: look up ${position}, and you find ${value}.` },
+      { on: ['position'], say: say`If ${position} was in the table already, its old value is replaced.` },
+    ])
+  }
   const at = /^[0-3]$/.test(position) ? Number(position) : 1
   const before = line.items(name) ?? []
   const items = Array.from({ length: Math.max(Math.min(before.length, 4) || 3, at + 1) }, (_, index) => before[index] ?? '…')
@@ -484,9 +534,9 @@ function Table({ rows, beat, lit, left = 104, right = 96 }: { rows: { key: strin
   return rows.map(({ key, value, from = 0, away = 0 }, index) => (
     <g key={index} transform={`translate(0 ${index * 38})`}>
       <Move x={beat < from ? away : 0} hidden={beat < from} after={index * 120}>
-        <Drawn d={rect(-left, 0, left, 38, index + 4)} tone={lit === 'key' || lit === 'both' ? 'pen' : 'soft'} />
+        <Drawn d={rect(-left, 0, left, 38, 0)} tone={lit === 'key' || lit === 'both' ? 'pen' : 'soft'} />
         <Code x={-left / 2} y={19}>{fit(key, 9)}</Code>
-        <Drawn d={rect(0, 0, right, 38, index + 9)} tone={lit === 'value' || lit === 'both' ? 'pen' : 'none'} />
+        <Drawn d={rect(0, 0, right, 38, 0)} tone={lit === 'value' || lit === 'both' ? 'pen' : 'none'} />
         <Code x={right / 2} y={19}>{fit(value, 8)}</Code>
       </Move>
     </g>
@@ -550,12 +600,17 @@ export const lookup: Sketch = (line) => {
 
 export const put: Sketch = (line) => {
   const [name, key, value] = [line.hole('table'), line.hole('key'), line.hole('value')]
+  return newRow(name, key, value, [
+    { on: ['table'], say: say`${name} is a table you already have.` },
+    { on: [1, 'key', 'value'], say: say`${/\w+/.exec(line.pieces[1]!.text)?.[0] ?? 'put'} adds a row: look up ${key}, and you find ${value}.` },
+    { on: ['key'], say: say`If ${key} was in the table already, its old value is replaced.` },
+  ])
+}
+
+/** A table that gets one more row. */
+function newRow(name: string, key: string, value: string, beats: Beat[]): ReturnType<Sketch> {
   return {
-    beats: [
-      { on: ['table'], say: say`${name} is a table you already have.` },
-      { on: ['.put(', 'key', 'value'], say: say`${'put'} adds a row: look up ${key}, and you find ${value}.` },
-      { on: ['key'], say: say`If ${key} was in the table already, its old value is replaced.` },
-    ],
+    beats,
     draw: (beat) => (
       <>
         <Move x={96} y={46}>
@@ -599,12 +654,17 @@ export const object: Sketch = (line) => {
             <Tag text={name} />
           </Move>
           <Move y={beat < 0 ? -30 : 0} hidden={beat < 0}>
-            <Drawn d={rect(200 - half, 68, half * 2, 118, 5)} tone="soft" />
+            <Drawn d={rect(200 - half, 68, half * 2, 118)} tone="soft" />
           </Move>
+          {!first && (
+            <Move x={200} y={beat < 1 ? 60 : 127} hidden={beat < 1}>
+              <path className="pen-line pen-open" d={rect(-46, -24, 92, 48)} />
+            </Move>
+          )}
           {drawn.map(([key, value], index) => (
             <Move key={index} toss x={200 + (index - (drawn.length - 1) / 2) * width} y={beat < 1 ? 10 : 136} hidden={beat < 1} after={beat === 1 ? index * 300 : 0}>
               <Note y={-32}>{fit(key, 10)}</Note>
-              <Drawn d={rect(-width / 2 + 8, -18, width - 16, 38, index + 6)} tone={beat >= 2 && index === 0 ? 'pen' : 'none'} />
+              <Drawn d={rect(-width / 2 + 8, -18, width - 16, 38)} tone={beat >= 2 && index === 0 ? 'pen' : 'none'} />
               <Code>{fit(value, 8)}</Code>
             </Move>
           ))}

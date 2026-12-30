@@ -5,11 +5,14 @@ export type RunnerStatus = 'loading' | 'ready' | 'failed'
 
 /** Programs are stopped after 5 seconds. This catches the few things that can't interrupt. */
 const GIVE_UP_AFTER = 12_000
+/** The same, for a run with less time than that. */
+const giveUpAfter = ({ limits }: ToWorker) => (limits?.seconds ? limits.seconds * 1000 + 2000 : GIVE_UP_AFTER)
 
 /** Runs programs in a background worker, so a stuck program can never freeze the page. */
 export class Runner {
   private worker: Worker | null = null
   private ready: Promise<void> | null = null
+  private last: Promise<unknown> = Promise.resolve()
   private onStatus: (status: RunnerStatus) => void
   private startWorker: () => Worker
 
@@ -40,7 +43,14 @@ export class Runner {
     return this.ready
   }
 
-  async run(job: ToWorker): Promise<RunResult> {
+  /** One program at a time, so each result goes to whoever asked for it. */
+  run(job: ToWorker): Promise<RunResult> {
+    const turn = this.last.then(() => this.runNow(job))
+    this.last = turn.catch(() => {})
+    return turn
+  }
+
+  private async runNow(job: ToWorker): Promise<RunResult> {
     await this.start()
     const worker = this.worker!
     return new Promise((resolve, reject) => {
@@ -67,7 +77,7 @@ export class Runner {
       const timer = setTimeout(() => {
         restart()
         resolve({ status: 'stopped', reason: 'time', steps: [], output: '', typed: [], question: '', truncated: false, error: null })
-      }, GIVE_UP_AFTER)
+      }, giveUpAfter(job))
       worker.addEventListener('message', onMessage)
       worker.addEventListener('error', onError)
       worker.postMessage(job)
