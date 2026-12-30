@@ -121,7 +121,7 @@ export function AnimationPanel({ language, lines, meanings, found, place, onRead
         </div>
         <ShapeStrip shape={shape} parts={parts} lit={piecesAt(line, current.on)} />
         {/* A new drawing starts afresh, instead of turning into the next one. */}
-        <svg key={`${reading.take} ${shape.id}`} className={`drawing drawing-${shape.concept}`} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`A drawing of “${shape.title}”`}>
+        <svg key={`${reading.take} ${shape.id}`} className={`drawing of-${shape.concept}`} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`A drawing of “${shape.title}”`}>
           {scene.draw(step)}
         </svg>
         {/* Every sentence takes up its room, so nothing below jumps when they change. */}
@@ -170,25 +170,28 @@ function About({ watching: { own, example, reading, mode }, onAll }: { watching:
 const Gallery = memo(function Gallery({ language, current, onPick }: { language: Language; current: string; onPick: (shape: Shape) => void }) {
   return (
     <section className="gallery">
-      <h3>Every {language.name} syntax, drawn</h3>
-      <p>Pick one to watch it.</p>
-      {order.map((concept) => (
-        <section key={concept}>
-          <h4 className={`ink ink-${concept}`}>{conceptNames[concept]}</h4>
-          <ul>
-            {language.shapes
-              .filter((shape) => shape.concept === concept)
-              .map((shape) => (
-                <li key={shape.id}>
-                  <button aria-current={shape.id === current || undefined} onClick={() => onPick(shape)}>
-                    <Still language={language} shape={shape} />
-                    <span>{shape.title}</span>
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </section>
-      ))}
+      <details className="fold">
+        <summary>
+          Every {language.name} syntax, drawn <span className="fold-count">{language.shapes.length}</span>
+        </summary>
+        {order.map((concept) => (
+          <section key={concept}>
+            <h4 className={`key of-${concept}`}>{conceptNames[concept]}</h4>
+            <ul>
+              {language.shapes
+                .filter((shape) => shape.concept === concept)
+                .map((shape) => (
+                  <li key={shape.id}>
+                    <button aria-current={shape.id === current || undefined} onClick={() => onPick(shape)}>
+                      <Still language={language} shape={shape} />
+                      <span>{shape.title}</span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        ))}
+      </details>
     </section>
   )
 })
@@ -197,7 +200,7 @@ const Gallery = memo(function Gallery({ language, current, onPick }: { language:
 const Still = memo(function Still({ language, shape }: { language: Language; shape: Shape }) {
   const scene = sceneFor(readLine(language, shape))
   return (
-    <svg className={`drawing drawing-${shape.concept} is-still`} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+    <svg className={`drawing of-${shape.concept} is-still`} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
       {scene?.draw(scene.still ?? scene.beats.length - 1)}
     </svg>
   )

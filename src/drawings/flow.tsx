@@ -384,7 +384,7 @@ export const several: Sketch = (line) => {
                 )}
                 {!isFilled && (
                   <Move y={beat < 1 ? 8 : -14} hidden={beat < 1} after={index * 150}>
-                    <path className="pen-line pen-open" d={rect(-20, -15, 40, 30, 4 + index)} />
+                    <path className="pen-line pen-open" d={rect(-20, -15, 40, 30)} />
                   </Move>
                 )}
               </Crate>
@@ -431,7 +431,7 @@ export const takeAway: Sketch = (line) => {
         {!(owner && key) && (
           <>
             <Move x={200} y={142} hidden={beat < 1}>
-              <path className="pen-line pen-open" d={rect(-52, 0, 104, 52, 7)} />
+              <path className="pen-line pen-open" d={rect(-52, 0, 104, 52)} />
             </Move>
             <Move x={200} y={168} hidden={beat < 2}>
               <Cross />
@@ -631,7 +631,7 @@ export const aLine: Sketch = (line) => {
         <path className="pen-scribble" d="M66 48H236" />
         <path className="pen-scribble" data-lit={beat === after || undefined} d={isBlock ? 'M94 192H290' : 'M66 192H262'} />
         <g transform="translate(60 120)">
-          {line.isUnfinished ? <path className="pen-line pen-open" d={rect(0, -21, width, 42, 6)} /> : <Drawn d={rect(0, -21, width, 42, 6)} tone={beat >= 0 && beat < after ? 'pen' : 'none'} />}
+          {line.isUnfinished ? <path className="pen-line pen-open" d={rect(0, -21, width, 42)} /> : <Drawn d={rect(0, -21, width, 42)} tone={beat >= 0 && beat < after ? 'pen' : 'none'} />}
           <Code x={14} size={15} start>{code}</Code>
           {Array.from({ length: marks }, (_, index) => (
             <path key={index} className="pen-line pen-stroke" pathLength={1} data-drawn={beat > index || undefined} d={`M${14 + part * index + 3} 33C${14 + part * (index + 0.3)} 30 ${14 + part * (index + 0.7)} 36 ${14 + part * (index + 1) - 3} 32`} />

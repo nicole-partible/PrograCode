@@ -16,7 +16,7 @@ export function ShapeStrip({ shape, parts, level = 'full', showHints = false, li
   const states = parts ?? shape.parts.map((part): PartState => ({ part, status: 'todo', typed: '' }))
   const length = states.reduce((sum, { part, typed }) => sum + ('slot' in part ? typed || part.slot : part.fixed).length, 0)
   return (
-    <div className={`strip strip-${shape.concept}`} data-long={length > 28 || undefined} data-lit={lit.length > 0 || undefined}>
+    <div className={`strip of-${shape.concept}`} data-long={length > 28 || undefined} data-lit={lit.length > 0 || undefined}>
       {states.map(({ part, status, typed }, index) => {
         if ('slot' in part) {
           return (

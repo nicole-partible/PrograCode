@@ -27,7 +27,7 @@ const conceptMarks = ViewPlugin.fromClass(
       let end = 0
       for (const { from, to, concept } of marks) {
         if (from < end || to <= from) continue
-        builder.add(from, to, Decoration.mark({ class: `ink ink-${concept}` }))
+        builder.add(from, to, Decoration.mark({ class: `ink of-${concept}` }))
         end = to
       }
       return builder.finish()

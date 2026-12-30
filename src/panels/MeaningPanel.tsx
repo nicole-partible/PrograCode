@@ -22,7 +22,7 @@ function MeaningList({ meanings, currentLine, onGoTo }: Props) {
         const isBlock = meaning.children.length > 0
         const isCurrent = meaning.line === currentLine
         return (
-          <li key={index} className={`meaning meaning-${meaning.concept}`} data-block={isBlock || undefined}>
+          <li key={index} className={`meaning of-${meaning.concept}`} data-block={isBlock || undefined}>
             <button className="meaning-line" aria-current={isCurrent || undefined} onClick={() => onGoTo(meaning.line)}>
               <span className="meaning-number">{meaning.line}</span>
               <span className="meaning-text" data-incomplete={meaning.incomplete}>

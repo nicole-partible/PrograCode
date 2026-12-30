@@ -1,6 +1,6 @@
 import type { Seg } from '../lib/meaning'
 import { insideOf, type Line, listed as codes, plain, type Pointer, say } from './line'
-import { type Point, road } from './pen'
+import { type Point, rect, road } from './pen'
 import type { Beat, Scene, Sketch } from './scene'
 import { ABOVE_QUESTION, besideQuestion, Card, cardWidth, Crate, Lines, Marble, Move, Note, type Place, placeWidth, Question, Road, roomFor, Row, Tally } from './things'
 import { fit, isNumber, isText, split, unquoted } from './words'
@@ -245,7 +245,7 @@ export const during: Sketch = (line) => {
         <g transform="translate(176 132)">
           <Lines tone={beat === 1 || beat === 4 ? 'pen' : 'none'} width={132} height={74} />
           <Move x={beat < 4 ? 30 : 0} y={18.5} hidden={beat < 4}>
-            <path className="pen-line pen-circled" d="M-58 1C-56 -13 20 -15 24 -1S-54 16 -58 1Z" />
+            <path className="pen-line pen-no" d={rect(-60, -14, 86, 28)} />
           </Move>
         </g>
         <g transform="translate(222 206)">

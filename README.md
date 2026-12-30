@@ -9,13 +9,13 @@ Pick Python, JavaScript, Java, C, C++ or C#.
 ## What it does
 
 - **Explains as you type.** Every line is retold in plain words. Loops and ifs wrap around the lines they control.
-- **Draws every line.** The Animation tab reads your whole program from top to bottom, as small moving drawings with your own names and values in them: a value drops into a box, a loop goes round, a function works like a machine. It quietly tries your program out, with likely answers to its questions, so you can see what each name holds. It follows along with every key you type. Highlight a line, or click its number, to watch only that one. Every syntax in the guide is drawn below, ready to play.
+- **Draws every line.** The Animation tab reads your whole program from top to bottom, as moving diagrams with your own names and values in them: a value drops into a box, a loop goes round, a function works like a machine. It quietly tries your program out, with likely answers to its questions, so you can see what each name holds. It follows along with every key you type. Highlight a line, or click its number, to watch only that one. Every syntax is drawn below, ready to play.
 - **Shows the shape of each line.** Solid pieces never change, and holes are yours to fill. After you've typed a shape a few times, the pieces start to hide, so you recall them yourself. Peek brings them back.
-- **Uses one colour per idea.** Blue stores, pink shows, teal asks, yellow decides, green repeats, violet is for functions. The colours match in the code, the guide, the explanations and the timeline.
+- **Uses one colour per idea.** Blue stores, plum shows, orange asks, olive decides, green repeats, violet is for functions. The colours match in the code, the hints, the explanations and the diagrams.
 - **Runs one step at a time.** Watch each box change, see `total + n` become `3 + 4` become `7`, and drag the timeline back to look again.
 - **Catches common mistakes.** Missing colons and semicolons, `=` instead of `==`, spelling slips, text used as a number, words from another language. Most have a one-click fix.
 
-Each language keeps its own code, examples and guide. Night mode is one click away, at the top of the page.
+Each language keeps its own code, examples and hints. The User guide button at the top explains every part of the page, and night mode is right beside it.
 
 ## How each language runs
 
@@ -56,7 +56,7 @@ src/
   Workspace.tsx puts the editor and panels together for one language
   editor/       the code editor, its highlighter and the text after the cursor
   panels/       what you see beside and below the editor
-  drawings/     the moving drawings, and which one goes with each line of a program
+  drawings/     the moving diagrams, and which one goes with each line of a program
   languages/    one folder per language: explanations, shapes, mistakes, examples, how it runs
   lib/          what every language shares, such as matching shapes and remembering progress
   runner/       runs programs in the background and records each step

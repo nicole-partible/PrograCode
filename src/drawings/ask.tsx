@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { likelyAnswers } from './likely'
 import { type Line, plain, say } from './line'
 import { pageOf, type Room } from './page'
-import { rect } from './pen'
+import { rect, ring } from './pen'
 import type { Beat, Scene, Sketch } from './scene'
 import { onScreen } from './sums'
 import { Arrow, Card, cardWidth, Code, Crate, Cross, Drawn, Keyboard, Move, Note, Person, roomFor, Rows, Screen, Tag, widthOf } from './things'
@@ -89,7 +89,7 @@ function asking({ question = '', name, answer, isText = true, steps }: { questio
             </Screen>
           </g>
           <g transform="translate(314 52)">
-            <Person talking={isWaiting} />
+            <Person busy={isWaiting} />
           </g>
           <g transform="translate(314 148)">
             <Keyboard tone={isWaiting ? 'pen' : 'soft'} />
@@ -294,7 +294,7 @@ export const scanner: Sketch = (line) => {
       <>
         <path className="pen-line pen-cable pen-stroke" pathLength={1} data-drawn={beat >= 1 || undefined} d="M140 128C190 200 214 40 262 128" />
         <Move x={110} y={beat < 0 ? 50 : 92} hidden={beat < 0}>
-          <Helper awake={beat >= 1} />
+          <Reader isOn={beat >= 1} />
         </Move>
         <Move x={beat < 0 ? 360 : 312} y={150} hidden={beat < 0}>
           <Keyboard tone={beat === 1 ? 'pen' : 'soft'} />
@@ -307,16 +307,15 @@ export const scanner: Sketch = (line) => {
   }
 }
 
-/** A small robot. The middle of its face is 0, 0. */
-function Helper({ awake }: { awake: boolean }) {
+/** A device that reads the keyboard: a small screen, a light and a slot. The middle is 0, 0. */
+function Reader({ isOn }: { isOn: boolean }) {
   return (
     <>
-      <path className="pen-line" d="M0 -36V-52" />
-      <Drawn d="M-6 -56A6 6 0 1 1 6 -56A6 6 0 1 1 -6 -56Z" tone={awake ? 'pen' : 'none'} off={0} />
-      <Drawn d={rect(-42, -36, 84, 74, 21)} tone="pen" />
-      <Drawn d={rect(-30, -24, 60, 36, 22)} off={0} />
-      <path className="pen-line" d={awake ? 'M-14 -12V-2M14 -12V-2' : 'M-19 -6H-9M9 -6H19'} />
-      <path className="pen-line" d="M-14 25H14" />
+      <Drawn d={rect(-46, -36, 92, 74)} tone="pen" />
+      <Drawn d={rect(-36, -26, 72, 36)} tone={isOn ? 'none' : 'soft'} />
+      {isOn && <path className="pen-line pen-caret" d="M-26 -16V0" />}
+      <Drawn d={ring(-30, 24, 4)} tone={isOn ? 'pen' : 'none'} />
+      <path className="pen-line pen-thin" d="M-14 24H34" />
     </>
   )
 }

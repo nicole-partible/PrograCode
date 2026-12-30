@@ -89,7 +89,7 @@ export const makeCommand: Sketch = (line) => {
     draw: (beat) => (
       <>
         <Move x={beat < 4 ? 172 + half : 172 + half + 62} y={161} hidden={beat < 4}>
-          {isEmpty ? <path className="pen-line pen-open" d={rect(-20, -16, 40, 32, 9)} /> : <Card text={out} tone="pen" most={6} />}
+          {isEmpty ? <path className="pen-line pen-open" d={rect(-20, -16, 40, 32)} /> : <Card text={out} tone="pen" most={6} />}
         </Move>
         <Move x={172} y={beat < 0 ? 220 : 150} hidden={beat < 0}>
           {drawn.map((_, index) => (
@@ -101,8 +101,8 @@ export const makeCommand: Sketch = (line) => {
           {/* With nothing to put in, the top stays closed. */}
           {!drawn.length && (
             <Move y={beat < 1 ? -92 : -50} hidden={beat < 1}>
-              <Drawn d={rect(-34, -6, 68, 12, 23)} tone="soft" />
-              <path className="pen-line" d={ring(0, -12, 5, 3)} />
+              <Drawn d={rect(-34, -6, 68, 12)} tone="soft" />
+              <path className="pen-line" d={ring(0, -12, 5)} />
             </Move>
           )}
           <Move x={half - 25} y={-18} hidden={beat < 2}>
@@ -129,9 +129,9 @@ export const giveBack: Sketch = (line) => {
     draw: (beat) => (
       <>
         {/* The line that called the function, with a place where the answer goes. */}
-        <Drawn d={rect(48, 14, 304, 42, 61)} tone={beat >= 1 ? 'none' : 'soft'} />
+        <Drawn d={rect(48, 14, 304, 42)} tone={beat >= 1 ? 'none' : 'soft'} />
         <path className="pen-scribble" d="M68 35H190M330 35H334" />
-        <path className="pen-line pen-open" d={rect(210, 20, 104, 30, 62)} />
+        <path className="pen-line pen-open" d={rect(210, 20, 104, 30)} />
         <Arrow d="M262 142C318 142 322 96 288 66" tip={[284, 62]} turn={-136} drawn={beat >= 1} />
         <Move x={beat < 1 ? 214 : 262} y={beat < 1 ? 141 : 35} hidden={beat < 1 || isEmpty}>
           <Card text={answer} tone="pen" most={7} />
@@ -315,11 +315,11 @@ export const shortNames: Sketch = () => ({
     ['cout', 'cin', 'endl'].map((name, index) => (
       <g key={name} transform={`translate(200 ${62 + index * 58})`}>
         <Move x={beat < 1 ? 38 : 0} hidden={beat < 0} after={beat === 1 ? 300 + index * 120 : index * 120}>
-          <Drawn d={rect(-40, -20, 80, 40, index + 3)} tone={beat < 2 ? 'none' : 'pen'} />
+          <Drawn d={rect(-40, -20, 80, 40)} tone={beat < 2 ? 'none' : 'pen'} />
           <Code>{name}</Code>
         </Move>
         <Move x={beat < 1 ? -39 : -128} y={beat < 1 ? 0 : 26} turn={beat < 1 ? 0 : -18} hidden={beat < 0 || beat >= 2} after={index * 120}>
-          <Drawn d={rect(-37, -20, 74, 40, index + 8)} tone="soft" />
+          <Drawn d={rect(-37, -20, 74, 40)} tone="soft" />
           <Code>std::</Code>
         </Move>
       </g>
@@ -346,7 +346,7 @@ export const wrapProgram: Sketch = (line) => {
     draw: (beat) => (
       <>
         <Move x={0} y={beat < 0 ? -40 : 0} hidden={beat < 0}>
-          <Drawn d={rect(64, 46, 272, 168, 5)} tone="pen" />
+          <Drawn d={rect(64, 46, 272, 168)} tone="pen" />
         </Move>
         <Move x={84} y={beat < 0 ? 0 : 44} hidden={beat < 0}>
           <Tag text={beat < 2 ? name : `${name}.java`} tone="none" />
@@ -398,12 +398,12 @@ export const kindOfThing: Sketch = (line) => {
 function Thing({ name, tone = 'pen', isFilled = false }: { name: string; tone?: 'pen' | 'none'; isFilled?: boolean }) {
   return (
     <>
-      <Drawn d={rect(-58, -36, 116, 74, 12)} tone={tone} />
+      <Drawn d={rect(-58, -36, 116, 74)} tone={tone} />
       <Code y={-16} size={15}>{fit(name, 11)}</Code>
       <Move hidden={isFilled} after={isFilled ? 450 : 0}>
-        <Drawn d={rect(-42, 0, 38, 24, 13)} off={0} />
+        <Drawn d={rect(-42, 0, 38, 24)} />
       </Move>
-      <Drawn d={rect(6, 0, 38, 24, 14)} off={0} />
+      <Drawn d={rect(6, 0, 38, 24)} />
     </>
   )
 }

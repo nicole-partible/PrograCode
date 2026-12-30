@@ -158,7 +158,7 @@ export const text: Sketch = (line) => {
           <Move toss x={beat < 2 ? 140 : beat < 3 ? 0 : -end * 0.4} y={beat < 2 ? -90 : -15} scale={beat < 2 ? 1 : 0.8} hidden={beat < 1}>
             {tiles.map((letter, index) => (
               <Move key={index} x={(index - (tiles.length - 1) / 2) * 25} after={beat === 1 ? index * 90 : 0} y={beat < 1 ? -16 : 0}>
-                <Drawn d={rect(-12, -16, 24, 32, index + 2)} tone="pen" off={2} />
+                <Drawn d={rect(-12.5, -16, 25, 32, 0)} tone="pen" />
                 <Code>{letter}</Code>
               </Move>
             ))}
@@ -169,7 +169,7 @@ export const text: Sketch = (line) => {
               <Code size={26}>”</Code>
             </Move>
             <Move x={wide / 2 + (beat < 3 ? 30 : 12)} hidden={beat < 3}>
-              <Drawn d={rect(-9, -16, 18, 32, 9)} tone="soft" off={2} />
+              <Drawn d={rect(-9, -16, 18, 32, 0)} tone="soft" />
               <Code size={12}>\0</Code>
             </Move>
           </Move>
@@ -203,7 +203,7 @@ export const empty: Sketch = (line) => {
         <Move x={200} y={beat < 0 ? 70 : 134} hidden={beat < 0}>
           <Crate name={name} least={roomFor(inside)}>
             <Move y={beat < 1 ? 14 : -14} hidden={beat < 1} turn={beat < 1 || isReady ? 0 : -6}>
-              {inside ? <Card text={inside} tone="soft" /> : <path className="pen-line pen-open" d={rect(-24, -16, 48, 32, 4)} />}
+              {inside ? <Card text={inside} tone="soft" /> : <path className="pen-line pen-open" d={rect(-24, -16, 48, 32)} />}
             </Move>
           </Crate>
         </Move>
@@ -534,9 +534,9 @@ function Table({ rows, beat, lit, left = 104, right = 96 }: { rows: { key: strin
   return rows.map(({ key, value, from = 0, away = 0 }, index) => (
     <g key={index} transform={`translate(0 ${index * 38})`}>
       <Move x={beat < from ? away : 0} hidden={beat < from} after={index * 120}>
-        <Drawn d={rect(-left, 0, left, 38, index + 4)} tone={lit === 'key' || lit === 'both' ? 'pen' : 'soft'} />
+        <Drawn d={rect(-left, 0, left, 38, 0)} tone={lit === 'key' || lit === 'both' ? 'pen' : 'soft'} />
         <Code x={-left / 2} y={19}>{fit(key, 9)}</Code>
-        <Drawn d={rect(0, 0, right, 38, index + 9)} tone={lit === 'value' || lit === 'both' ? 'pen' : 'none'} />
+        <Drawn d={rect(0, 0, right, 38, 0)} tone={lit === 'value' || lit === 'both' ? 'pen' : 'none'} />
         <Code x={right / 2} y={19}>{fit(value, 8)}</Code>
       </Move>
     </g>
@@ -654,17 +654,17 @@ export const object: Sketch = (line) => {
             <Tag text={name} />
           </Move>
           <Move y={beat < 0 ? -30 : 0} hidden={beat < 0}>
-            <Drawn d={rect(200 - half, 68, half * 2, 118, 5)} tone="soft" />
+            <Drawn d={rect(200 - half, 68, half * 2, 118)} tone="soft" />
           </Move>
           {!first && (
             <Move x={200} y={beat < 1 ? 60 : 127} hidden={beat < 1}>
-              <path className="pen-line pen-open" d={rect(-46, -24, 92, 48, 6)} />
+              <path className="pen-line pen-open" d={rect(-46, -24, 92, 48)} />
             </Move>
           )}
           {drawn.map(([key, value], index) => (
             <Move key={index} toss x={200 + (index - (drawn.length - 1) / 2) * width} y={beat < 1 ? 10 : 136} hidden={beat < 1} after={beat === 1 ? index * 300 : 0}>
               <Note y={-32}>{fit(key, 10)}</Note>
-              <Drawn d={rect(-width / 2 + 8, -18, width - 16, 38, index + 6)} tone={beat >= 2 && index === 0 ? 'pen' : 'none'} />
+              <Drawn d={rect(-width / 2 + 8, -18, width - 16, 38)} tone={beat >= 2 && index === 0 ? 'pen' : 'none'} />
               <Code>{fit(value, 8)}</Code>
             </Move>
           ))}

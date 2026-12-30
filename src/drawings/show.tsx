@@ -72,7 +72,7 @@ function Slip({ page, tone = 'none' }: { page: Page; tone?: Tone }) {
   const [width, height, gap] = [slipWidth(page), slipHeight(page), page.size + 5]
   return (
     <>
-      <Drawn d={rect(-width / 2, -height / 2, width, height, page.rows.length + 5)} tone={tone} />
+      <Drawn d={rect(-width / 2, -height / 2, width, height)} tone={tone} />
       <g transform={`translate(${-page.width / 2} ${(-(page.rows.length - 1) * gap) / 2})`}>
         <Rows page={page} gap={gap} />
       </g>
@@ -86,11 +86,11 @@ function CodeCard({ page, tone, isFilled = false }: { page: Page; tone: Tone; is
   const height = page.rows.length * gap
   return (
     <>
-      <Drawn d={rect(-page.width / 2 - 12, -height / 2 - 4, page.width + 24, height + 8, 4)} tone={tone} />
+      <Drawn d={rect(-page.width / 2 - 12, -height / 2 - 4, page.width + 24, height + 8)} tone={tone} />
       {page.rows.flatMap((bits, row) =>
         bits.map(({ text, value, x, width }) => (
           <g key={`${row} ${x}`} transform={`translate(${x - page.width / 2 + width / 2} ${(row + 0.5) * gap - height / 2})`}>
-            {value !== undefined && <path className="pen-line pen-open" d={rect(-width / 2 + 2, -gap / 2 + 1, width - 4, gap - 2, 8)} />}
+            {value !== undefined && <path className="pen-line pen-open" d={rect(-width / 2 + 2, -gap / 2 + 1, width - 4, gap - 2)} />}
             <Move hidden={value !== undefined && isFilled} after={isFilled ? 350 : 0}>
               <Code size={page.size}>{text}</Code>
             </Move>
@@ -309,14 +309,14 @@ function noBox(line: Line, command: string, value: string, name: string): Scene 
           <CodeCard page={card} tone={beat < 2 ? 'pen' : 'none'} />
         </Move>
         <Move x={100} y={beat < 1 ? 218 : 168} hidden={beat !== 1} after={beat === 1 ? 250 : 0}>
-          <path className="pen-line pen-open" d={rect(-half, 0, half * 2, 52, 7)} />
+          <path className="pen-line pen-open" d={rect(-half, 0, half * 2, 52)} />
           <Code y={27} soft>{fit(name)}</Code>
           <Cross />
         </Move>
         <Move x={100} y={168} hidden={beat < 2}>
           <Crate name={name} least={half * 2} tone="pen">
             <Move y={beat < 2 ? 8 : -14} hidden={beat < 2} after={300}>
-              <path className="pen-line pen-open" d={rect(-24, -16, 48, 32, 4)} />
+              <path className="pen-line pen-open" d={rect(-24, -16, 48, 32)} />
             </Move>
           </Crate>
         </Move>
@@ -339,7 +339,7 @@ function onlyWords({ text, mark, intro, last }: Parts): Scene {
     draw: (beat) => (
       <OnGlass beat={beat} text={text} from={[100, 96]} mark={mark}>
         <Move x={100} y={beat < 1 ? 140 : 96} hidden={beat < 1}>
-          <Drawn d={rect(-half - 20, -height / 2, page.width + 40, height, 4)} tone={beat < 2 ? 'pen' : 'none'} />
+          <Drawn d={rect(-half - 20, -height / 2, page.width + 40, height)} tone={beat < 2 ? 'pen' : 'none'} />
           <Code x={-half - 9} y={top}>"</Code>
           <Code x={(end ? end.x + end.width : 0) - half + 9} y={-top}>"</Code>
           <g transform={`translate(${-half} ${top})`}>
@@ -378,7 +378,7 @@ function workedOut({ line, value, text, mark, intro, last }: Parts, hasGaps: boo
         <Move x={100} y={beat < 1 ? 130 : 86} hidden={beat < 1}>
           <CodeCard page={card} tone={beat < 2 ? 'pen' : 'none'} />
         </Move>
-        <Arrow d={`M100 ${bottom + 8}C97 ${bottom + 16} 103 ${(bottom + 168) / 2} 100 ${bottom + 28}`} tip={[100, bottom + 32]} turn={90} drawn={beat >= 1 && !isPlain} after={500} />
+        <Arrow d={`M100 ${bottom + 8}V${bottom + 28}`} tip={[100, bottom + 32]} turn={90} drawn={beat >= 1 && !isPlain} after={500} />
         <Move x={100} y={180} hidden={beat < 1 || isPlain} after={900}>
           <Slip page={answer} tone={beat < 2 ? 'none' : 'pen'} />
         </Move>
@@ -404,7 +404,7 @@ export const blank: Sketch = (line) => {
           </g>
           <path className="pen-scribble" data-lit d="M116 62H206" />
           <Move y={beat < 1 ? 0 : 6} hidden={!!mark || beat < 1}>
-            <path className="pen-line pen-open" d={rect(114, 80, 172, 28, 5)} />
+            <path className="pen-line pen-open" d={rect(114, 80, 172, 28)} />
           </Move>
           <Move x={row === 0 ? 218 : 118} y={62 + row * 36}>
             <path className="pen-line pen-caret" d="M0 -10V10" />
