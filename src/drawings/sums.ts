@@ -1,6 +1,6 @@
 import type { LanguageId } from '../languages/types'
 import type { Line } from './line'
-import { isName, isNumber, isText, split } from './words'
+import { isName, isNumber, isText, split, unquoted } from './words'
 
 /** One small sum, the way the language does it. Empty if it can’t be known. */
 export function work(language: LanguageId, left: string, sign: string, right: string): string {
@@ -33,7 +33,7 @@ export function onScreen(line: Line, code: string): string {
   if (joined.length > 1 && joined.some(isText)) return joined.map((each) => onScreen(line, each)).join('')
   const answer = answerTo(line, code)
   if (!isText(answer)) return answer || '…'
-  const inside = answer.replace(/^[a-zA-Z$@]{0,2}["'`]/, '').slice(0, -1)
+  const inside = unquoted(answer)
   const fill = (text: string, gap: RegExp) => text.replace(gap, (_, name: string) => onScreen(line, name.trim()))
   const filled = /^(f|rf|fr|\$)["']/i.test(answer) ? fill(inside, /\{([^{}]*)\}/g) : answer.startsWith('`') ? fill(inside, /\$\{([^{}]*)\}/g) : inside
   return filled.replace(/\\n/g, '').replace(/\\t/g, ' ').replace(/\\(.)/g, '$1')

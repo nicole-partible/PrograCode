@@ -1,14 +1,15 @@
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { sceneFor } from '../drawings'
-import { factsAt } from '../drawings/facts'
-import { exampleOf, type Line, piecesAt, readLine } from '../drawings/line'
-import type { Scene } from '../drawings/scene'
+import { piecesAt, readLine } from '../drawings/line'
+import { exampleProgram, readProgram } from '../drawings/program'
 import { HEIGHT, WIDTH } from '../drawings/things'
 import type { Language } from '../languages/types'
 import { type Concept, conceptNames } from '../lib/concepts'
 import type { Meaning, Seg } from '../lib/meaning'
-import { matchShape, type PartState, type Shape } from '../lib/shapes'
+import { back, onward, type Reading, start } from '../lib/reading'
+import type { Shape } from '../lib/shapes'
 import { ShapeStrip } from './ShapeStrip'
+import { caughtUp, type Mode, opened, type Place, settled, type Watching } from './watching'
 import { Words } from './Words'
 
 const order: Concept[] = ['store', 'show', 'ask', 'decide', 'repeat', 'function']
@@ -16,74 +17,178 @@ const order: Concept[] = ['store', 'show', 'ask', 'decide', 'repeat', 'function'
 interface Props {
   language: Language
   lines: string[]
-  cursorLine: number
-  meaningOf: (step: { line: number }) => Meaning | undefined
+  meanings: Meaning[]
+  /** Where the learner last put the cursor, or what they highlighted. */
+  place: Place | null
+  /** Says which line of the code is being read, counted from 1. */
+  onReading: (line: number | null) => void
+  /** The learner wants the whole program, whatever is highlighted. */
+  onWhole: () => void
 }
 
-/** What the current line does, drawn and moving, with a drawing for every other syntax below it. */
-export function AnimationPanel({ language, lines, cursorLine, meaningOf }: Props) {
+/** Long enough to read the sentence and still look at the drawing. */
+const timeFor = (text: Seg[]) => Math.max(2400, 1100 + wordsIn(text) * 270)
+const wordsIn = (text: Seg[]) => text.map((seg) => (typeof seg === 'string' ? seg : seg.code)).join('').split(/\s+/).length
+
+/** A moment to look at the empty paper, before things start to happen. */
+const FIRST = 450
+/** How much longer it stays with a line that was just typed, in case there’s more to come. */
+const LINGER = 2000
+
+/** The whole program, drawn and moving, line by line. It follows what the learner types and highlights. */
+export function AnimationPanel({ language, lines, meanings, place, onReading, onWhole }: Props) {
+  const isCalm = usePrefersCalm()
   const top = useRef<HTMLDivElement>(null)
-  // A drawing picked from the list stays until the learner moves on in their code.
-  const here = `${cursorLine} ${lines[cursorLine - 1] ?? ''}`
-  const [pick, setPick] = useState<{ shape: Shape; here: string; take: number } | null>(null)
-  const picked = pick?.here === here ? pick : null
+  const playButton = useRef<HTMLButtonElement>(null)
 
-  // An empty line, or one that’s only a brace, keeps the drawing of the line above it.
-  const own = useMemo(() => {
-    for (let index = Math.min(cursorLine, lines.length) - 1; index >= 0; index--) {
-      const shape = language.detectShape(lines, index)
-      if (shape) return { shape, index, parts: matchShape(shape, lines[index]!, language.comment).parts, facts: factsAt(lines, index) }
-    }
-    return null
-  }, [language, lines, cursorLine])
+  const program = useMemo(() => readProgram(language, lines, meanings), [language, lines, meanings])
+  const first = useMemo(() => exampleProgram(language, language.shapes[0]!), [language])
+  const own = { program, lines, place }
+  const [watching, setWatching] = useState(() => opened(own, first, isCalm))
+  const now = caughtUp(watching, own, first, isCalm)
+  if (now !== watching) setWatching(now)
 
-  const { shape, parts } = picked || !own ? exampleOf(language, picked?.shape ?? language.shapes[0]!) : own
-  const line = picked || !own ? readLine(language, shape) : readLine(language, shape, { parts, facts: own.facts, goes: meaningOf({ line: own.index + 1 })?.preview })
-  const scene = sceneFor(line)
+  const { example, reading, mode } = now
+  const { scope, step } = reading
+  const track = example ?? program
+  const { shape, parts, line, scene } = track.draw(reading.line, scope === 'typed')
+  const current = scene.beats[Math.max(step, 0)]!
+
+  const show = (next: Reading, nextMode: Mode) => setWatching({ ...now, reading: settled(next, isCalm), mode: nextMode })
+  const next = useMemo(() => onward(track, reading), [track, reading])
+  // The moment before the first step looks like the first step already, so the buttons skip it.
+  const after = useMemo(() => onward(track, settled(reading, true)), [track, reading])
+  const before = useMemo(() => back(track, reading), [track, reading])
+  const isPlaying = mode === 'play' && next !== null
+  const isWaiting = scope === 'typed' && step === scene.beats.length - 1
+  const wait = step < 0 ? FIRST : timeFor(current.say) + (isWaiting ? LINGER : 0)
+  useEffect(() => {
+    if (!next || (mode !== 'play' && step >= 0)) return
+    const timer = setTimeout(() => setWatching((latest) => ({ ...latest, reading: settled(next, isCalm) })), wait)
+    return () => clearTimeout(timer)
+  }, [next, mode, step, wait, isCalm])
+
+  // The line that’s being read is marked in the code. An edit can move it, so it’s told again after each one.
+  const marked = example ? null : reading.line + 1
+  useEffect(() => onReading(marked), [onReading, marked, program])
+  useEffect(() => () => onReading(null), [onReading])
+
+  const pick = useCallback(
+    (picked: Shape) => {
+      const program = exampleProgram(language, picked)
+      setWatching((latest) => ({ ...latest, example: program, reading: settled(start(program, 'all', latest.reading.take + 1), isCalm), mode: isCalm ? latest.mode : 'play' }))
+      top.current?.scrollIntoView({ block: 'start' })
+    },
+    [language, isCalm],
+  )
+  const readAll = () => {
+    setWatching({ ...now, example: null, reading: settled(start(program, 'all', reading.take + 1), isCalm), mode: isCalm ? mode : 'play' })
+    onWhole()
+    // The button that was pressed is about to go.
+    playButton.current?.focus()
+  }
 
   return (
     <div className="animation" ref={top}>
-      {scene && (
-        <Player
-          key={`${shape.id} ${picked ? `pick ${picked.take}` : own?.index}`}
-          shape={shape}
-          parts={parts}
-          line={line}
-          scene={scene}
-          where={picked || !own ? 'Example' : `Line ${own.index + 1}`}
-          onLeave={picked && own ? { label: `Back to line ${own.index + 1}`, go: () => setPick(null) } : null}
-        />
-      )}
-      <section className="gallery">
-        <h3>Every {language.name} syntax, drawn</h3>
-        <p>Pick one to watch it.</p>
-        {order.map((concept) => (
-          <section key={concept}>
-            <h4 className={`ink ink-${concept}`}>{conceptNames[concept]}</h4>
-            <ul>
-              {language.shapes
-                .filter((each) => each.concept === concept)
-                .map((each) => (
-                  <li key={each.id}>
-                    <button
-                      aria-current={each.id === shape.id || undefined}
-                      onClick={() => {
-                        setPick({ shape: each, here, take: (pick?.take ?? 0) + 1 })
-                        top.current?.scrollIntoView({ block: 'start' })
-                      }}
-                    >
-                      <Still language={language} shape={each} />
-                      <span>{each.title}</span>
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          </section>
-        ))}
+      <section className="stage">
+        <About watching={now} onAll={readAll} />
+        <div className="controls">
+          <button onClick={() => before && show(before, 'step')} disabled={!before}>
+            Back
+          </button>
+          <button
+            ref={playButton}
+            onClick={() => {
+              if (next) show(reading, isPlaying ? 'pause' : 'play')
+              else show(start(track, typeof scope === 'object' ? scope : 'all', reading.take + 1), 'play')
+            }}
+          >
+            {isPlaying ? 'Pause' : next ? 'Play' : 'Play again'}
+          </button>
+          <button onClick={() => after && show(after, 'step')} disabled={!after}>
+            Next
+          </button>
+          <span className="step-count">
+            Step {Math.max(step, 0) + 1} of {scene.beats.length}
+          </span>
+        </div>
+        <div className="stage-head">
+          <h3>{shape.title}</h3>
+          <p>{example ? 'Example' : `Line ${reading.line + 1}`}</p>
+        </div>
+        <ShapeStrip shape={shape} parts={parts} lit={piecesAt(line, current.on)} />
+        {/* A new drawing starts afresh, instead of turning into the next one. */}
+        <svg key={`${reading.take} ${shape.id}`} className={`drawing drawing-${shape.concept}`} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`A drawing of “${shape.title}”`}>
+          {scene.draw(step)}
+        </svg>
+        {/* Every sentence takes up its room, so nothing below jumps when they change. */}
+        <div className="caption" aria-live={isPlaying ? 'off' : 'polite'}>
+          {scene.beats.map(({ say }, index) => (
+            <p key={index} data-on={index === Math.max(step, 0) || undefined}>
+              <Words text={say} />
+            </p>
+          ))}
+        </div>
       </section>
+      <Gallery language={language} current={shape.id} onPick={pick} />
     </div>
   )
 }
+
+/** Says what’s being read, and how to change that. */
+function About({ watching: { own, example, reading, mode }, onAll }: { watching: Watching; onAll: () => void }) {
+  const { scope } = reading
+  if (example) {
+    if (!own.program.lines.length) return <p className="stage-about">This is an example. Write some code, and it draws your lines instead.</p>
+    return (
+      <p className="stage-about">
+        An example, not your code.
+        <button className="quiet" onClick={onAll}>
+          Back to your program
+        </button>
+      </p>
+    )
+  }
+  if (scope === 'all') return <p className="stage-about">Reading every line. To watch just one, highlight it or click its number.</p>
+  if (scope === 'typed') return <p className="stage-about">Following what you type.{mode === 'pause' ? '' : ' When you stop, it reads every line.'}</p>
+  const inside = own.program.lines.filter((line) => line >= scope.from && line <= scope.to)
+  const [from, to] = [inside[0]! + 1, inside.at(-1)! + 1]
+  return (
+    <p className="stage-about">
+      Reading only {from === to ? `line ${from}` : `lines ${from} ${from + 1 === to ? 'and' : 'to'} ${to}`}.
+      <button className="quiet" onClick={onAll}>
+        Read every line
+      </button>
+    </p>
+  )
+}
+
+/** A drawing for every syntax that the guide teaches. */
+const Gallery = memo(function Gallery({ language, current, onPick }: { language: Language; current: string; onPick: (shape: Shape) => void }) {
+  return (
+    <section className="gallery">
+      <h3>Every {language.name} syntax, drawn</h3>
+      <p>Pick one to watch it.</p>
+      {order.map((concept) => (
+        <section key={concept}>
+          <h4 className={`ink ink-${concept}`}>{conceptNames[concept]}</h4>
+          <ul>
+            {language.shapes
+              .filter((shape) => shape.concept === concept)
+              .map((shape) => (
+                <li key={shape.id}>
+                  <button aria-current={shape.id === current || undefined} onClick={() => onPick(shape)}>
+                    <Still language={language} shape={shape} />
+                    <span>{shape.title}</span>
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+    </section>
+  )
+})
 
 /** One picture that tells the most, for the list. */
 const Still = memo(function Still({ language, shape }: { language: Language; shape: Shape }) {
@@ -94,92 +199,6 @@ const Still = memo(function Still({ language, shape }: { language: Language; sha
     </svg>
   )
 })
-
-/** Long enough to read the sentence and still look at the drawing. */
-const timeFor = (text: Seg[]) => Math.max(2400, 1100 + wordsIn(text) * 270)
-const wordsIn = (text: Seg[]) => text.map((seg) => (typeof seg === 'string' ? seg : seg.code)).join('').split(/\s+/).length
-
-interface PlayerProps {
-  shape: Shape
-  parts: PartState[]
-  line: Line
-  scene: Scene
-  where: string
-  onLeave: { label: string; go: () => void } | null
-}
-
-function Player({ shape, parts, line, scene, where, onLeave }: PlayerProps) {
-  const isCalm = usePrefersCalm()
-  // -1 is the moment before anything has happened.
-  const [beat, setBeat] = useState(isCalm ? 0 : -1)
-  const [playing, setPlaying] = useState(!isCalm)
-  const [take, setTake] = useState(0)
-
-  const last = scene.beats.length - 1
-  const now = Math.min(beat, last)
-  const current = scene.beats[Math.max(now, 0)]!
-  const wait = now < 0 ? 450 : timeFor(current.say)
-  useEffect(() => {
-    if (!playing) return
-    const timer = setTimeout(() => {
-      if (now < last) setBeat(now + 1)
-      else setPlaying(false)
-    }, wait)
-    return () => clearTimeout(timer)
-  }, [playing, now, last, wait])
-
-  const goTo = (next: number) => {
-    setPlaying(false)
-    setBeat(next)
-  }
-  const isOver = now === last
-  const play = () => {
-    if (isOver) {
-      // A fresh drawing, so it starts over instead of running backwards.
-      setTake(take + 1)
-      setBeat(isCalm ? 0 : -1)
-    }
-    setPlaying(true)
-  }
-
-  return (
-    <section className="stage">
-      <div className="stage-head">
-        <h3>{shape.title}</h3>
-        <p>{where}</p>
-        {onLeave && (
-          <button className="quiet" onClick={onLeave.go}>
-            {onLeave.label}
-          </button>
-        )}
-      </div>
-      <ShapeStrip shape={shape} parts={parts} lit={piecesAt(line, current.on)} />
-      <svg key={take} className={`drawing drawing-${shape.concept}`} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`A drawing of “${shape.title}”`}>
-        {scene.draw(now)}
-      </svg>
-      {/* Every sentence takes up its room, so nothing below jumps when they change. */}
-      <div className="caption" aria-live="polite">
-        {scene.beats.map(({ say }, index) => (
-          <p key={index} data-on={index === Math.max(now, 0) || undefined}>
-            <Words text={say} />
-          </p>
-        ))}
-      </div>
-      <div className="controls">
-        <button onClick={() => goTo(now - 1)} disabled={now <= 0}>
-          Back
-        </button>
-        <button onClick={() => (playing && !isOver ? setPlaying(false) : play())}>{playing && !isOver ? 'Pause' : isOver ? 'Play again' : 'Play'}</button>
-        <button onClick={() => goTo(now + 1)} disabled={isOver}>
-          Next
-        </button>
-        <span className="step-count">
-          Step {Math.max(now, 0) + 1} of {scene.beats.length}
-        </span>
-      </div>
-    </section>
-  )
-}
 
 const CALM = '(prefers-reduced-motion: reduce)'
 

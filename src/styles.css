@@ -29,7 +29,7 @@
   --other: #d3dbe8;
 
   --words: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
-  --code: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+  --code: Consolas, 'Courier New', monospace;
 }
 
 /* Night: the same notes on dark paper. Highlighters turn into gel pens, so light ink reads well on them. */
@@ -292,6 +292,13 @@ button.quiet {
   padding: 0 0.75rem 0 0.5rem;
 }
 
+/* A line’s number highlights the whole line. */
+.editor .cm-lineNumbers .cm-gutterElement:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .editor .cm-activeLine,
 .editor .cm-activeLineGutter {
   background: var(--shade);
@@ -372,6 +379,11 @@ button.quiet {
 .editor .ran-line-problem {
   background: var(--red-wash);
   box-shadow: inset 5px 0 0 var(--red);
+}
+
+/* What’s highlighted lies underneath the lines, so nothing may cover it. */
+.editor .cm-scroller:has(.cm-selectionBackground) :is(.cm-activeLine, .ran-line:not(.ran-line-problem)) {
+  background: none;
 }
 
 .ran-result {
@@ -1211,6 +1223,26 @@ meter {
   margin-bottom: 2rem;
 }
 
+/* What’s being read, above everything that changes along with it */
+.stage-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  min-height: 2rem;
+  margin-bottom: 0.6rem;
+  color: var(--ink-soft);
+}
+
+.stage-about .quiet {
+  margin-inline: -0.5rem;
+}
+
+.stage .controls {
+  margin-block: 0.85rem 1.25rem;
+}
+
 .stage-head {
   display: flex;
   flex-wrap: wrap;
@@ -1225,10 +1257,6 @@ meter {
 
 .stage-head p {
   color: var(--ink-soft);
-}
-
-.stage-head button {
-  margin-left: auto;
 }
 
 /* The pieces that aren’t being talked about step back. */
@@ -1347,7 +1375,7 @@ meter {
 .pen-code {
   fill: var(--ink);
   font-family: var(--code);
-  font-weight: 500;
+  white-space: pre;
 }
 
 .pen-code[data-soft] {
@@ -1410,7 +1438,8 @@ meter {
 
 .caption {
   display: grid;
-  margin-block: 0.85rem 0.9rem;
+  min-height: 3em;
+  margin-top: 0.85rem;
   font-size: 1.1875rem;
   line-height: 1.5;
 }
@@ -1552,6 +1581,11 @@ meter {
   .panel {
     min-height: 20rem;
     overflow: visible;
+  }
+
+  /* Room for two lines, so the drawing stays where it is when there’s less to say. */
+  .stage-about {
+    min-height: 3rem;
   }
 
   .tabs button {

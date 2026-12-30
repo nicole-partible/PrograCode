@@ -15,8 +15,11 @@ const EDGE = GLASS.x + 14
 /** Whether what’s shown next starts on a new line, and which piece makes that happen. */
 function ending(line: Line, command: string, words: string): { mark: string; beat: Beat } {
   const isNew = say`so whatever you show next starts on a new one.`
+  const own = command === 'print' ? split(line.hole(0)).find((each) => /^end\s*=/.test(each)) : undefined
+  if (own && !/\\n/.test(own)) return { mark: '', beat: { on: [1], say: /(""|'')$/.test(own) ? say`${own} means the line isn’t over, so whatever you show next lands right beside it.` : say`${own} puts that at the end, and the line isn’t over yet.` } }
   if (/\\n["'`]?$/.test(words)) return { mark: '\\n', beat: { on: [1], say: [...say`${'\\n'} ends the line, `, ...isNew] } }
-  if (line.pieces.some((piece) => piece.text.includes('endl')) || /<<\s*endl$/.test(words)) return { mark: 'endl', beat: { on: ['endl'], say: [...say`${'endl'} ends the line, `, ...isNew] } }
+  const hasEndl = line.pieces.some(({ slot, text }) => slot === null && text.includes('endl'))
+  if (hasEndl || /<<\s*endl$/.test(words)) return { mark: 'endl', beat: { on: hasEndl ? ['endl'] : [1], say: [...say`${'endl'} ends the line, `, ...isNew] } }
   if (/^(print|console\.\w+|System\.out\.println|Console\.WriteLine)$/.test(command)) return { mark: 'line', beat: { on: [0], say: say`${command} ends the line too, so whatever you show next starts on a new one.` } }
   return { mark: '', beat: { on: [0], say: ['It doesn’t end the line, so whatever you show next lands right beside it.'] } }
 }
@@ -43,8 +46,9 @@ function OnGlass({ beat, text, from, mark, children }: { beat: number; text: str
 }
 
 export const show: Sketch = (line) => {
-  const value = line.hole(0)
   const command = /[\w.]+/.exec(line.lead)?.[0] ?? 'print'
+  // `end=""` isn’t shown. It only says how the line ends.
+  const value = command === 'print' ? split(line.hole(0)).filter((each) => !/^(end|sep)\s*=/.test(each)).join(', ') || line.hole(0) : line.hole(0)
   if (command === 'System.out.printf') {
     const [words = '', ...rest] = split(value)
     return withGaps(line, words, rest, [1])
@@ -114,6 +118,34 @@ export const show: Sketch = (line) => {
         )}
       </OnGlass>
     ),
+  }
+}
+
+/** `print()`, or `cout << endl`: nothing to read, but the line still ends. */
+export const blank: Sketch = (line) => {
+  const mark = /endl|\\n/.exec(line.lead)?.[0]
+  return {
+    beats: [
+      { on: [0], say: mark ? say`There are no words here, only ${mark}.` : ['There’s nothing in the brackets, so there are no words to show.'] },
+      { on: [0], say: mark ? say`${mark} ends the line, so whatever you show next starts on a new one.` : ['It still ends the line, so it leaves an empty one.'] },
+    ],
+    draw: (beat) => {
+      const row = (mark ? 0 : 1) + (beat < 1 ? 0 : 1)
+      return (
+        <>
+          <g transform="translate(100 34)">
+            <Screen width={200} height={130} />
+          </g>
+          <path className="pen-scribble" data-lit d="M116 62H206" />
+          <Move y={beat < 1 ? 0 : 6} hidden={!!mark || beat < 1}>
+            <path className="pen-line pen-open" d={rect(114, 80, 172, 28, 5)} />
+          </Move>
+          <Move x={row === 0 ? 218 : 118} y={62 + row * 36}>
+            <path className="pen-line pen-caret" d="M0 -10V10" />
+          </Move>
+        </>
+      )
+    },
   }
 }
 

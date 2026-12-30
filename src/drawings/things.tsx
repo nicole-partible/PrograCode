@@ -9,8 +9,11 @@ export const HEIGHT = 240
 /** `pen` is the idea’s own colour, `soft` is grey, and `none` leaves the paper bare. */
 export type Tone = 'pen' | 'soft' | 'none'
 
+/** How wide a letter of code is, compared to its size. This is Consolas. */
+const LETTER = 0.55
+
 /** How wide a piece of code is at the size drawings use. */
-export const widthOf = (text: string, size = 17) => [...text].length * size * 0.635
+export const widthOf = (text: string, size = 17) => [...text].length * size * LETTER
 
 /** Moves what’s inside to wherever it’s told to be next. */
 export function Move({ x = 0, y = 0, scale = 1, turn = 0, hidden = false, after = 0, lingers = false, toss = false, children }: {
@@ -57,9 +60,10 @@ export function Drawn({ d, tone = 'none', off = 3.5 }: { d: string; tone?: Tone;
   )
 }
 
+/** A computer without Consolas uses another font. `textLength` keeps the words just as wide, so they still fit. */
 export function Code({ children, x = 0, y = 0, size = 17, start = false, soft = false }: { children: string; x?: number; y?: number; size?: number; start?: boolean; soft?: boolean }) {
   return (
-    <text className="pen-code" x={x} y={y} dy="0.35em" fontSize={size} textAnchor={start ? 'start' : 'middle'} data-soft={soft || undefined}>
+    <text className="pen-code" x={x} y={y} dy="0.35em" fontSize={size} textAnchor={start ? 'start' : 'middle'} textLength={widthOf(children, size) || undefined} lengthAdjust="spacingAndGlyphs" data-soft={soft || undefined}>
       {children}
     </text>
   )

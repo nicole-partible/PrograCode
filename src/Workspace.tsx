@@ -13,6 +13,7 @@ import { MeaningPanel } from './panels/MeaningPanel'
 import { Problems } from './panels/Problems'
 import { RunPanel, type Speed } from './panels/RunPanel'
 import { SyntaxPanel } from './panels/SyntaxPanel'
+import type { Place } from './panels/watching'
 import { Runner, type RunnerStatus } from './runner/runner'
 import type { RunResult, Step } from './runner/types'
 
@@ -47,6 +48,8 @@ export function Workspace({ language }: { language: Language }) {
   const [initialCode] = useState(() => load(codeKey(language)) ?? examples[0]!.code)
   const [code, setCode] = useState(initialCode)
   const [cursorLine, setCursorLine] = useState(1)
+  const [place, setPlace] = useState<Place | null>(null)
+  const [readLine, setReadLine] = useState<{ line: number } | null>(null)
   const [tab, setTab] = useState<Tab>(chosenTab)
   const [replaced, setReplaced] = useState<string | null>(null)
 
@@ -111,6 +114,8 @@ export function Workspace({ language }: { language: Language }) {
     setPlaying(false)
     setTab((current) => (current === 'run' ? chosenTab() : current))
   }, [])
+
+  const markRead = useCallback((line: number | null) => setReadLine(line === null ? null : { line }), [])
 
   const run = useCallback(async (from: 'start' | 'end', previous?: Session, answer?: string) => {
     const source = previous?.source ?? latestCode.current
@@ -221,9 +226,11 @@ export function Workspace({ language }: { language: Language }) {
             initialCode={initialCode}
             problems={problems}
             ranLine={ranLine}
+            readLine={readLine}
             help={help}
             onChange={changeCode}
             onCursorLine={setCursorLine}
+            onPlace={setPlace}
             onShapeTyped={(shapeId) => setMemory((current) => typedShape(current, shapeId))}
             onRun={() => run('end')}
           />
@@ -272,7 +279,7 @@ export function Workspace({ language }: { language: Language }) {
           </div>
           <div className="panel" id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'meaning' && <MeaningPanel meanings={meanings} currentLine={cursorLine} onGoTo={goTo} />}
-            {tab === 'animation' && <AnimationPanel language={language} lines={lines} cursorLine={cursorLine} meaningOf={meaningOf} />}
+            {tab === 'animation' && <AnimationPanel language={language} lines={lines} meanings={meanings} place={place} onReading={markRead} onWhole={() => setPlace(null)} />}
             {tab === 'run' && (
               <RunPanel
                 language={language}

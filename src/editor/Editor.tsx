@@ -8,9 +8,10 @@ import { type Ref, useEffect, useImperativeHandle, useRef } from 'react'
 import type { Language } from '../languages/types'
 import type { HelpLevel } from '../lib/memory'
 import type { Edit, Problem } from '../lib/problems'
+import type { Place } from '../panels/watching'
 import { guide, helpFor } from './guide'
 import { languageOf } from './language'
-import { highlighter, type RanLine, setRanLine } from './highlighter'
+import { highlighter, type RanLine, setRanLine, setReadLine } from './highlighter'
 
 export interface EditorHandle {
   replaceAll: (code: string) => void
@@ -27,9 +28,13 @@ interface Props {
   initialCode: string
   problems: Problem[]
   ranLine: RanLine | null
+  /** The line that’s being read out. A new object marks it again, even if it’s the same line. */
+  readLine: { line: number } | null
   help: (shapeId: string) => HelpLevel
   onChange: (code: string) => void
   onCursorLine: (line: number) => void
+  /** The learner has put the cursor somewhere or highlighted something. `null` once they change the code. */
+  onPlace: (place: Place | null) => void
   onShapeTyped: (shapeId: string) => void
   onRun: () => void
 }
@@ -50,25 +55,54 @@ function namesInProgram(context: CompletionContext) {
   return names.size ? { from: word.from, options: [...names].map((label) => ({ label, type: 'variable' })) } : null
 }
 
-export function Editor({ ref, language, initialCode, problems, ranLine, help, onChange, onCursorLine, onShapeTyped, onRun }: Props) {
+/** Which lines are highlighted, or which one the cursor is on. */
+function placeOf({ doc, selection }: EditorState): Place {
+  const { from, to, empty } = selection.main
+  let [first, last] = [doc.lineAt(from), doc.lineAt(to)]
+  // Only the break at the end of a line, or at the start of the next one, isn’t enough to be on that line.
+  if (first.number < last.number && to === last.from) last = doc.line(last.number - 1)
+  if (first.number < last.number && from === first.to) first = doc.line(first.number + 1)
+  return { from: first.number - 1, to: last.number - 1, isHighlighted: !empty }
+}
+
+/** Scrolls only the editor. On a phone, scrolling the page would pull the learner away from the results. */
+function reveal(editor: EditorView, line: number) {
+  if (line > editor.state.doc.lines) return
+  const block = editor.lineBlockAt(editor.state.doc.line(line).from)
+  const { scrollTop, clientHeight } = editor.scrollDOM
+  if (block.top < scrollTop || block.bottom > scrollTop + clientHeight) editor.scrollDOM.scrollTop = block.top - clientHeight / 3
+}
+
+export function Editor({ ref, language, initialCode, problems, ranLine, readLine, help, onChange, onCursorLine, onPlace, onShapeTyped, onRun }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const helpSlot = useRef(new Compartment())
   const firstCode = useRef(initialCode)
   const firstLanguage = useRef(language)
-  const callbacks = useRef({ onChange, onCursorLine, onShapeTyped, onRun })
+  const callbacks = useRef({ onChange, onCursorLine, onPlace, onShapeTyped, onRun })
 
   useEffect(() => {
-    callbacks.current = { onChange, onCursorLine, onShapeTyped, onRun }
+    callbacks.current = { onChange, onCursorLine, onPlace, onShapeTyped, onRun }
   })
 
   useEffect(() => {
+    let placing: ReturnType<typeof setTimeout>
     const editor = new EditorView({
       parent: host.current!,
       state: EditorState.create({
         doc: firstCode.current,
         extensions: [
-          lineNumbers(),
+          // A line’s number highlights the whole line.
+          lineNumbers({
+            domEventHandlers: {
+              mousedown(editor, { from, to }) {
+                editor.dispatch({ selection: { anchor: from, head: to }, userEvent: 'select.pointer' })
+                // On a phone this would bring up the keyboard.
+                if (matchMedia('(pointer: fine)').matches) editor.focus()
+                return true
+              },
+            },
+          }),
           highlightActiveLine(),
           highlightActiveLineGutter(),
           history(),
@@ -92,12 +126,21 @@ export function Editor({ ref, language, initialCode, problems, ranLine, help, on
             if (update.docChanged || update.selectionSet) {
               callbacks.current.onCursorLine(update.state.doc.lineAt(update.state.selection.main.head).number)
             }
+            if (update.docChanged) {
+              clearTimeout(placing)
+              callbacks.current.onPlace(null)
+            } else if (update.selectionSet && update.transactions.some((transaction) => transaction.isUserEvent('select'))) {
+              // While the mouse is still moving, there’s more to come.
+              clearTimeout(placing)
+              placing = setTimeout(() => callbacks.current.onPlace(placeOf(update.view.state)), 200)
+            }
           }),
         ],
       }),
     })
     view.current = editor
     return () => {
+      clearTimeout(placing)
       firstCode.current = editor.state.doc.toString()
       editor.destroy()
       view.current = null
@@ -125,13 +168,16 @@ export function Editor({ ref, language, initialCode, problems, ranLine, help, on
     const editor = view.current
     if (!editor) return
     editor.dispatch({ effects: setRanLine.of(ranLine) })
-    if (ranLine && ranLine.line <= editor.state.doc.lines) {
-      // Scroll only the editor. On a phone, scrolling the page would pull the learner away from the results.
-      const block = editor.lineBlockAt(editor.state.doc.line(ranLine.line).from)
-      const { scrollTop, clientHeight } = editor.scrollDOM
-      if (block.top < scrollTop || block.bottom > scrollTop + clientHeight) editor.scrollDOM.scrollTop = block.top - clientHeight / 3
-    }
+    if (ranLine) reveal(editor, ranLine.line)
   }, [ranLine])
+
+  useEffect(() => {
+    const editor = view.current
+    if (!editor) return
+    editor.dispatch({ effects: setReadLine.of(readLine?.line ?? null) })
+    // While they’re writing, their own line stays in sight.
+    if (readLine && !editor.hasFocus) reveal(editor, readLine.line)
+  }, [readLine])
 
   useImperativeHandle(ref, () => ({
     replaceAll(code) {
@@ -163,7 +209,7 @@ export function Editor({ ref, language, initialCode, problems, ranLine, help, on
     goToLine(number) {
       const editor = view.current!
       const line = editor.state.doc.line(Math.min(number, editor.state.doc.lines))
-      editor.dispatch({ selection: { anchor: line.to }, scrollIntoView: true })
+      editor.dispatch({ selection: { anchor: line.to }, scrollIntoView: true, userEvent: 'select' })
       editor.focus()
     },
   }))

@@ -117,15 +117,18 @@ function asking({ question = '', name, answer, isText = true, steps }: { questio
 
 const question = (line: Line) => onScreen(line, line.hole('question')).trim()
 
+const shown: Step = { stage: 'asked', on: ['question'], say: ['The question shows up on the screen.'] }
+
 export const input: Sketch = (line) => {
   const [asked, name] = [question(line), line.hole('name')]
   const command = line.language === 'python' ? 'input' : 'prompt'
+  const hasQuestion = line.pieces.some(({ slot }) => slot === 'question')
   return asking({
     question: asked,
     name,
     answer: likelyAnswer(`${name} ${asked}`, false),
     steps: [
-      { stage: 'asked', on: ['question'], say: ['The question shows up on the screen.'] },
+      ...(hasQuestion ? [shown] : []),
       { stage: 'typed', on: [command], say: say`${command} makes the program wait until someone types an answer.` },
       { stage: 'kept', on: ['=', 'name'], say: say`${'='} puts the answer in ${name}.` },
       { stage: 'kept', on: ['name'], say: ['It’s always text, even if they type a number.'], aside: <Becomes from="5" to={'"5"'} /> },
@@ -133,17 +136,20 @@ export const input: Sketch = (line) => {
   })
 }
 
+/** `Number(prompt("Age?"))`, and Python’s `int(input("Age? "))`. */
 export const inputNumber: Sketch = (line) => {
   const [asked, name] = [question(line), line.hole('name')]
+  const [command, turner] = line.language === 'python' ? ['input', line.pieces.some(({ text }) => text === 'float(') ? 'float' : 'int'] : ['prompt', 'Number']
+  const answer = turner === 'float' ? '2.5' : '12'
   return asking({
     question: asked,
     name,
-    answer: '12',
+    answer,
     isText: false,
     steps: [
-      { stage: 'asked', on: ['question'], say: ['The question shows up on the screen.'] },
-      { stage: 'typed', on: ['prompt('], say: say`${'prompt'} makes the program wait. What comes back is text: ${'"12"'}.` },
-      { stage: 'turned', on: ['Number('], say: say`${'Number'} turns it into a number, so you can do sums with it.` },
+      shown,
+      { stage: 'typed', on: [`${command}(`], say: say`${command} makes the program wait. What comes back is text: ${`"${answer}"`}.` },
+      { stage: 'turned', on: [`${turner}(`], say: say`${turner} turns it into ${plain(turner === 'int' ? 'a whole number' : 'a number')}, so you can do sums with it.` },
       { stage: 'kept', on: ['=', 'name'], say: say`${'='} puts the number in ${name}.` },
     ],
   })
@@ -170,6 +176,7 @@ export const readNumber: Sketch = (line) => {
   const command = /next\w+/.exec(line.pieces.map((piece) => piece.text).join(' '))?.[0]
   const isDecimal = /double|float|decimal/i.test(`${line.lead} ${command}`)
   const kind = plain(isDecimal ? 'a number' : 'a whole number')
+  const turner = line.pieces.map(({ text }) => /Convert\.\w+/.exec(text)?.[0]).find(Boolean) ?? 'Parse'
   return asking({
     name,
     answer: isDecimal ? '2.5' : '12',
@@ -196,7 +203,7 @@ export const readNumber: Sketch = (line) => {
         ]
       : [
           { stage: 'typed', on: ['ReadLine'], say: say`${'ReadLine'} makes the program wait. What comes back is text.` },
-          { stage: 'turned', on: ['Parse'], say: say`${'Parse'} turns the text into ${kind}.` },
+          { stage: 'turned', on: [turner], say: say`${turner} turns the text into ${kind}.` },
           { stage: 'kept', on: ['=', 'name'], say: say`${'='} puts the number in ${name}.` },
         ],
   })

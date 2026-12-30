@@ -38,9 +38,23 @@ export interface ShapeMatch {
 /** These may be left empty and still be right. */
 const OPTIONAL_SLOTS = new Set(['inputs', 'items'])
 
+/** Leaves out the note at the end of a line. A `#` inside quotes isn’t one. */
+export function withoutNote(line: string, comment: string): string {
+  let quote = ''
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i]!
+    if (quote) {
+      if (char === '\\') i++
+      else if (char === quote) quote = ''
+    } else if ('"\'`'.includes(char)) quote = char
+    else if (line.startsWith(comment, i) && !/\S/.test(line[i - 1] ?? ' ')) return line.slice(0, i).trimEnd()
+  }
+  return line
+}
+
 /** Lines a shape up against what has been typed, piece by piece. */
 export function matchShape(shape: Shape, line: string, comment = '#'): ShapeMatch {
-  const text = line.trimStart().replace(comment === '#' ? /\s+#.*$/ : /\s+\/\/.*$/, '')
+  const text = withoutNote(line.trimStart(), comment)
   const parts: PartState[] = []
   let position = 0
   let blocked = false
