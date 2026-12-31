@@ -273,6 +273,7 @@ export function Workspace({ language }: { language: Language }) {
                 aria-selected={tab === id}
                 aria-controls="panel"
                 tabIndex={tab === id ? 0 : -1}
+                data-label={label}
                 onClick={() => setTab(id)}
                 onKeyDown={(event) => {
                   const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
