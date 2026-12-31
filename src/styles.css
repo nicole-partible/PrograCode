@@ -287,6 +287,14 @@ button.quiet:hover:not(:disabled) {
   background: var(--paper);
 }
 
+/* The bar at the top is set apart from the work below it, like the column of line numbers. */
+.app::before {
+  content: '';
+  grid-row: 1;
+  grid-column: 1 / -1;
+  background: var(--shade);
+}
+
 .brand,
 .tools {
   grid-row: 1;
@@ -295,6 +303,11 @@ button.quiet:hover:not(:disabled) {
   align-items: center;
   gap: 0.5rem 1.25rem;
   padding: 0.5rem 1rem;
+  background: var(--shade);
+}
+
+.brand {
+  grid-column: 1;
 }
 
 .brand h1 {
@@ -321,6 +334,7 @@ button.quiet:hover:not(:disabled) {
 }
 
 .tools {
+  grid-column: 2;
   padding-inline: 0 0.5rem;
 }
 
@@ -1941,6 +1955,10 @@ kbd {
     position: relative;
     display: block;
     height: auto;
+  }
+
+  .app::before {
+    display: none;
   }
 
   .look {
