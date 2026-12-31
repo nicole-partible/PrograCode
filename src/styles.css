@@ -422,14 +422,20 @@ button.quiet:hover:not(:disabled) {
 }
 
 .editor .cm-scroller {
-  padding: 0.6rem 0;
   font-family: var(--code);
   line-height: 1.65;
 }
 
+/* The space above and below is in here, so the numbers’ column goes all the way up and down. */
+.editor .cm-content {
+  padding: 0.85rem 0;
+}
+
+/* The numbers have a column of their own, apart from the code. */
 .editor .cm-gutters {
   border: 0;
-  background: var(--paper);
+  border-right: 1px solid var(--rule);
+  background: var(--shade);
   color: var(--ink-faint);
 }
 
@@ -447,13 +453,14 @@ button.quiet:hover:not(:disabled) {
   cursor: pointer;
 }
 
-.editor .cm-activeLine,
-.editor .cm-activeLineGutter {
+.editor .cm-activeLine {
   background: var(--shade);
 }
 
 .editor .cm-activeLineGutter {
+  background: var(--tint);
   color: var(--ink);
+  font-weight: 600;
 }
 
 .editor .cm-line {
