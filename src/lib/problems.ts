@@ -15,6 +15,15 @@ export interface Problem {
   fix?: { label: string; edits: Edit[] }
   /** True when the line may simply not be finished, so it can wait until the learner moves on. */
   unfinished: boolean
+  /** The last line that could still put it right. Without one, that’s an empty line just below. */
+  until?: number
+}
+
+/** Whether a mistake can wait, because the learner is still typing there. */
+export function canWait({ unfinished, line, until }: Problem, cursorLine: number, isEmptyLine: boolean): boolean {
+  if (!unfinished || cursorLine < line) return false
+  if (cursorLine === line) return true
+  return until === undefined ? cursorLine === line + 1 && isEmptyLine : cursorLine <= until
 }
 
 export function applyEdits(source: string, edits: Edit[]): string {

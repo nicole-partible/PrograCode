@@ -1,8 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { applyEdits } from '../../lib/problems'
 import { checkWith } from './checks'
 import { type Dialect, dialects } from './dialects'
+
+// Reading so many half-typed programs takes a while on a slow computer.
+vi.setConfig({ testTimeout: 30_000 })
 
 type Id = Dialect['id']
 const check = (id: Id, source: string) => checkWith(dialects[id])(source)

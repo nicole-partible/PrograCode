@@ -23,7 +23,7 @@ it('has something to say about every topic', () => {
 })
 
 it('explains every tab and every colour', () => {
-  for (const { label } of tabs) expect(pageOf('The four tabs')).toContain(`<dt>${label}</dt>`)
+  for (const { label } of tabs) expect(pageOf('The tabs')).toContain(`<dt>${label}</dt>`)
   const { other, ...ideas } = conceptNames
   for (const [concept, name] of Object.entries(ideas)) expect(pageOf('What the colours mean')).toContain(`<dt class="key of-${concept}">${name}</dt>`)
   expect(pageOf('What the colours mean')).not.toContain(`>${other}<`)

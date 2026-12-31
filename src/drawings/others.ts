@@ -282,6 +282,8 @@ const known: Record<LanguageId, Known[]> = {
     [/^(\w+)\s+\w+\s*=\s*(Convert\.To\w+)\s*\(\s*Console\.ReadLine/, ([, type = 'int', turn = 'Convert.ToInt32']) => other('ask-number', 'ask', 'Read a number', [fixed(`${type} `), slot('name'), fixed(' = '), fixed(`${turn}(`), fixed('Console.ReadLine()'), fixed(')'), end], `${type} age = ${turn}(Console.ReadLine());`)],
     ...withTypes,
   ],
+  // SQL has its own way to read a program, in the sql folder.
+  sql: [],
 }
 
 function makes(word: string, rest: Part[], example: string) {

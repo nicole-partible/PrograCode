@@ -1195,6 +1195,183 @@ button.meaning-line[aria-current]:hover:not(:disabled) {
   font-family: var(--code);
 }
 
+/* Tables with rows and columns, in SQL */
+
+.sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.sheet-box > h3 {
+  margin-bottom: 0.3rem;
+}
+
+.sheet-box:not([data-active]) > h3 {
+  color: var(--ink-soft);
+}
+
+.sheet-frame {
+  max-width: 100%;
+  max-height: 22rem;
+  overflow: auto;
+  font-family: var(--code);
+  font-size: 0.875rem;
+}
+
+.sheet {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+.sheet-box[data-active] .sheet {
+  border-color: var(--store);
+}
+
+.sheet :is(th, td) {
+  padding: 0.2rem 0.7rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sheet th {
+  position: sticky;
+  top: 0;
+  background: var(--shade);
+  color: var(--ink-soft);
+  font-weight: 600;
+  vertical-align: top;
+}
+
+.sheet :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--rule);
+}
+
+.sheet td {
+  border-top: 1px solid var(--rule);
+}
+
+.sheet [data-right] {
+  text-align: right;
+}
+
+.sheet [data-empty] {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+.sheet tr[data-group='1'] td {
+  background: var(--shade);
+}
+
+.sheet tr[data-first] td {
+  border-top: 2px solid var(--repeat);
+}
+
+.sheet tr[data-mark='keep'] td:first-child {
+  box-shadow: inset 3px 0 var(--good);
+}
+
+.sheet tr[data-mark='drop'] td {
+  background: var(--red-wash);
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+
+.sheet tr:is([data-mark='new'], [data-mark='changed']) td {
+  background: var(--store-wash);
+}
+
+.sheet-type {
+  display: block;
+  color: var(--ink-faint);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.sheet-note {
+  padding: 0.25rem 0.1rem;
+  color: var(--ink-soft);
+  font: 400 0.8125rem/1.4 var(--words);
+}
+
+.practice-find {
+  width: 100%;
+  min-height: 2.25rem;
+  margin-bottom: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.practice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+}
+
+.practice-row + .practice-row {
+  border-top: 1px solid var(--rule);
+}
+
+.practice-row > details {
+  flex: 1;
+  min-width: 0;
+}
+
+.practice-row > details > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  min-height: 2rem;
+  padding-top: 0.25rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.practice-row > details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.practice-row > details > summary:hover .practice-name {
+  text-decoration: underline;
+}
+
+.practice-row > details[open] > summary {
+  margin-bottom: 0.35rem;
+}
+
+.practice-name {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.practice-columns {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+/* On a phone an open table needs the whole width, so its button goes below. */
+@media (max-width: 860px) {
+  .practice-row:has(> details[open]) {
+    flex-direction: column;
+  }
+
+  .practice-row > details[open] {
+    width: 100%;
+  }
+
+  .practice-row > details[open] + button {
+    margin-left: -0.4rem;
+  }
+}
+
 /* Lists that open: the syntax reference, and every drawing */
 
 .fold {
@@ -1416,6 +1593,11 @@ meter {
   fill: none;
   stroke: var(--rule);
   stroke-width: 1;
+}
+
+/* A table has many cells, so their lines are quieter. */
+.pen-sheet .pen-shape[data-tone='none'] {
+  stroke: var(--rule-strong);
 }
 
 /* Lines of code that aren’t spelled out */
