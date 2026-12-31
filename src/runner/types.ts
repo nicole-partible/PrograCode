@@ -3,6 +3,25 @@ export type Value =
   /** `unused` counts the places after the end of a text in C, which hold nothing yet. */
   | { kind: 'list'; type: string; items: Value[]; more: number; unused?: number; id: number }
   | { kind: 'dict' | 'object'; type: string; entries: [string, Value][]; more: number; id: number }
+  | Grid
+
+/** What a step did to one row. */
+export type Mark = 'keep' | 'drop' | 'new' | 'changed' | null
+
+/** A table with rows and columns, as SQL has them. */
+export interface Grid {
+  kind: 'grid'
+  /** A table that’s kept, or the rows that a question has found so far. */
+  type: 'table' | 'rows'
+  columns: string[]
+  rows: string[][]
+  /** How many rows there are, with the ones that aren’t shown. */
+  total: number
+  marks?: Mark[]
+  /** Which group each row is in, counted from 0. */
+  groups?: number[]
+  id: number
+}
 
 export interface Frame {
   id: number
@@ -31,6 +50,10 @@ export interface Step {
   at?: number
   /** What the line itself put on the screen, without what the commands it ran put there. */
   wrote?: string | null
+  /** What came of it, in words. */
+  told?: string
+  /** The line couldn’t run, so this is only how things were before it. */
+  isBroken?: boolean
 }
 
 export interface ProgramError {
@@ -53,5 +76,7 @@ export interface RunResult {
   /** The line that’s waiting for that answer. */
   asks?: number | null
   truncated: boolean
+  /** Which parts of the output are tables, and what’s in them. */
+  grids?: [from: number, to: number, grid: Grid][]
   error: ProgramError | null
 }

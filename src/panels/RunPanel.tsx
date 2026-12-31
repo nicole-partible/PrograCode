@@ -5,6 +5,7 @@ import { changedNames, narrate } from '../lib/narrate'
 import type { RunnerStatus } from '../runner/runner'
 import type { Frame, RunResult, Step, Value } from '../runner/types'
 import { Cells } from './MeaningPanel'
+import { Sheet, Sheets } from './Sheet'
 import { Words } from './Words'
 
 export type Speed = 'slow' | 'normal' | 'fast'
@@ -82,7 +83,7 @@ function Finished({ language, running, result, index, playing, speed, meaningOf,
             </label>
           </div>
           <Now step={step} meaning={meaningOf(step)} truth={language.truth} />
-          <Boxes step={step} before={steps[index - 1]} />
+          {language.practice ? <Sheets step={step} /> : <Boxes step={step} before={steps[index - 1]} />}
         </>
       )}
       {(atEnd || !step) && <Ending language={language} result={result} onGoTo={onGoTo} />}
@@ -170,6 +171,7 @@ const kinds: Record<string, string> = {
 }
 
 function Contents({ value }: { value: Value }) {
+  if (value.kind === 'grid') return <Sheet grid={value} />
   if (value.kind === 'atom') {
     return (
       <span className="atom" data-type={value.type} title={kinds[value.type] ?? value.type}>
@@ -253,11 +255,18 @@ function Output({ result, shown, asking, running, onAnswer }: { result: RunResul
   }
   pieces.push({ text: result.output.slice(position, shown), typed: false })
   const isEmpty = shown === 0 && !asking
+  const grids = result.grids?.filter(([from]) => from < shown)
   return (
     <section className="output" aria-label="What your program shows">
       <h3>What your program shows</h3>
       {isEmpty ? (
         <p className="output-empty">Nothing yet.</p>
+      ) : grids?.length ? (
+        <div className="sheets">
+          {grids.map(([, , grid]) => (
+            <Sheet key={grid.id} grid={grid} />
+          ))}
+        </div>
       ) : (
         <pre>
           {pieces.map(({ text, typed }, index) => (typed ? <mark key={index}>{text}</mark> : text))}

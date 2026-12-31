@@ -196,7 +196,7 @@ export function Editor({ ref, language, initialCode, problems, ranLine, readLine
       const indent = /^\s*/.exec(line.text)![0]
       const isEmpty = line.text.trim() === ''
       const from = isEmpty ? line.from : line.to
-      const lead = isEmpty ? indent : `\n${indent}${/[:{]\s*$/.test(line.text) ? '    ' : ''}`
+      const lead = isEmpty ? indent : `\n${indent}${/[:{(]\s*$/.test(line.text) ? '    ' : ''}`
       const start = from + lead.length
       editor.dispatch({
         changes: { from, to: line.to, insert: lead + text },

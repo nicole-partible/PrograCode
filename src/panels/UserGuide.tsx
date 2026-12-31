@@ -34,7 +34,7 @@ export const topics: Topic[] = [
     ),
   },
   {
-    title: 'The four tabs',
+    title: 'The tabs',
     page: (
       <>
         <p>Each tab shows the same program in a different way.</p>
@@ -113,6 +113,10 @@ export const topics: Topic[] = [
           <div>
             <dt>The boxes</dt>
             <dd>Each one is a name and what it holds at that step. The one that just changed stands out.</dd>
+          </div>
+          <div>
+            <dt>The tables, in SQL</dt>
+            <dd>You see which rows a line keeps, takes out, adds or changes. SQL starts a question at FROM, so the steps do too, and SELECT comes near the end.</dd>
           </div>
           <div>
             <dt>Questions</dt>

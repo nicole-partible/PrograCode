@@ -4,7 +4,7 @@ import type { RanLine } from './editor/highlighter'
 import type { Language } from './languages/types'
 import { meaningFinder } from './lib/meaning'
 import { type HelpMode, levelOf, loadMemory, peekedAt, saveMemory, typedShape } from './lib/memory'
-import type { Problem } from './lib/problems'
+import { applyEdits, canWait, type Problem } from './lib/problems'
 import { matchShape } from './lib/shapes'
 import { load, save } from './lib/storage'
 import { AnimationPanel } from './panels/AnimationPanel'
@@ -14,7 +14,8 @@ import { MeaningPanel } from './panels/MeaningPanel'
 import { Problems } from './panels/Problems'
 import { RunPanel, type Speed } from './panels/RunPanel'
 import { SyntaxPanel } from './panels/SyntaxPanel'
-import { type Tab, tabs } from './panels/tabs'
+import { TablesPanel } from './panels/TablesPanel'
+import { type Tab, tabsFor } from './panels/tabs'
 import { UserGuide } from './panels/UserGuide'
 import { useTrial } from './panels/useTrial'
 import type { Place } from './panels/watching'
@@ -22,7 +23,7 @@ import { Runner, type RunnerStatus } from './runner/runner'
 import type { RunResult, Step } from './runner/types'
 
 /** The tab the learner last chose, so another language or a run doesn’t lose their place. */
-const chosenTab = (): Tab => tabs.find(({ id }) => id === load('tab'))?.id ?? 'meaning'
+const chosenTab = (language: Language): Tab => tabsFor(language).find(({ id }) => id === load('tab'))?.id ?? 'meaning'
 
 const pace: Record<Speed, number> = { slow: 2200, normal: 1200, fast: 450 }
 
@@ -37,7 +38,8 @@ interface Session {
 }
 
 export function Workspace({ language }: { language: Language }) {
-  const { examples, explain, check, detectShape, comment } = language
+  const { examples, explain, check, detectShape, comment, practice } = language
+  const tabs = useMemo(() => tabsFor(language), [language])
   const editor = useRef<EditorHandle>(null)
   const results = useRef<HTMLDivElement>(null)
   const [initialCode] = useState(() => load(codeKey(language)) ?? examples[0]!.code)
@@ -45,7 +47,7 @@ export function Workspace({ language }: { language: Language }) {
   const [cursorLine, setCursorLine] = useState(1)
   const [place, setPlace] = useState<Place | null>(null)
   const [readLine, setReadLine] = useState<{ line: number } | null>(null)
-  const [tab, setTab] = useState<Tab>(chosenTab)
+  const [tab, setTab] = useState<Tab>(() => chosenTab(language))
   const [replaced, setReplaced] = useState<string | null>(null)
 
   const [memory, setMemory] = useState(loadMemory)
@@ -98,7 +100,7 @@ export function Workspace({ language }: { language: Language }) {
   const settled = useSettled(code, 500)
   const allProblems = useMemo(() => check(settled), [settled, check])
   const problems = useMemo(
-    () => allProblems.filter((problem) => !(problem.unfinished && (problem.line === cursorLine || (problem.line === cursorLine - 1 && !lineText.trim())))),
+    () => allProblems.filter((problem) => !canWait(problem, cursorLine, !lineText.trim())),
     [allProblems, cursorLine, lineText],
   )
 
@@ -108,8 +110,8 @@ export function Workspace({ language }: { language: Language }) {
     // The recorded run no longer matches, so go back to explaining.
     setSession(null)
     setPlaying(false)
-    setTab((current) => (current === 'run' ? chosenTab() : current))
-  }, [])
+    setTab((current) => (current === 'run' ? chosenTab(language) : current))
+  }, [language])
 
   const markRead = useCallback((line: number | null) => setReadLine(line === null ? null : { line }), [])
 
@@ -165,6 +167,14 @@ export function Workspace({ language }: { language: Language }) {
 
   const fix = (problem: Problem) => {
     if (settled === code && problem.fix) editor.current?.applyEdits(problem.fix.edits)
+  }
+
+  const addTable = (table: string) => {
+    if (!practice) return
+    const edits = practice.askAll(code, table)
+    editor.current?.applyEdits(edits)
+    // Its line is the last one with something on it.
+    editor.current?.goToLine(applyEdits(code, edits).trimEnd().split('\n').length)
   }
 
   const goTo = (line: number) => editor.current?.goToLine(line)
@@ -304,6 +314,7 @@ export function Workspace({ language }: { language: Language }) {
               />
             )}
             {tab === 'syntax' && <SyntaxPanel shapes={language.shapes} memory={memory} onUse={(shape) => editor.current?.startLine(shape.example, shape.example.length, shape.example.length)} />}
+            {tab === 'tables' && practice && <TablesPanel topics={practice.topics} onUse={addTable} />}
           </div>
         </div>
       </main>

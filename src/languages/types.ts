@@ -1,11 +1,12 @@
 import type { Extension } from '@codemirror/state'
 import type { Concept } from '../lib/concepts'
 import type { Meaning } from '../lib/meaning'
-import type { Problem } from '../lib/problems'
+import type { Edit, Problem } from '../lib/problems'
 import type { Shape } from '../lib/shapes'
 import type { ProgramError } from '../runner/types'
+import type { Topic } from './sql/practice'
 
-export type LanguageId = 'python' | 'javascript' | 'java' | 'c' | 'cpp' | 'csharp'
+export type LanguageId = 'python' | 'javascript' | 'java' | 'c' | 'cpp' | 'csharp' | 'sql'
 
 export interface Example {
   id: string
@@ -37,7 +38,7 @@ export interface Language {
   examples: Example[]
   shapes: Shape[]
   /** What a note to yourself starts with. */
-  comment: '#' | '//'
+  comment: '#' | '//' | '--'
   starters: Starter[]
   /** How the language spells true and false. */
   truth: { yes: string; no: string }
@@ -50,4 +51,6 @@ export interface Language {
   explainError: (error: ProgramError) => FriendlyError
   /** Starts the background worker that runs programs. */
   startWorker: () => Worker
+  /** Tables that are always there to practise with, and how to add a line that shows one. */
+  practice?: { topics: Topic[]; askAll: (source: string, table: string) => Edit[] }
 }

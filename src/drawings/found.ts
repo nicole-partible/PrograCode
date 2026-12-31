@@ -57,7 +57,7 @@ function boxesAfter(found: Found, index: number): Frame[] {
 }
 
 /** The learner may have typed since. This is the line that a line was, if it was there already. */
-function lineThen({ lines: then }: Found, now: string[], line: number, { from, to, moved } = editBetween(then, now)): number {
+export function lineThen({ lines: then }: Found, now: string[], line: number, { from, to, moved } = editBetween(then, now)): number {
   return line < from ? line : line >= to ? line - moved : Math.min(line, to - moved)
 }
 
@@ -110,6 +110,7 @@ const HALVES: Record<string, string> = { first: 'key', Key: 'key', second: 'valu
 
 /** What’s at a place in a list or a text, or under a key in a table. */
 function under(value: Value, key: string): Value | undefined {
+  if (value.kind === 'grid') return undefined
   if ('entries' in value) return value.entries.find(([each]) => unquoted(each) === unquoted(key))?.[1]
   if (!/^-?\d+$/.test(key)) return undefined
   const place = Number(key)
@@ -148,6 +149,7 @@ const quoted = (text: string) => (/^'[^"]*'?$/.test(text) ? `"${text.replace(/^'
 /** A value, the way it’s written in code. */
 export function textOf(value: Value): string {
   if (value.kind === 'atom') return value.type === 'str' ? quoted(value.text) : value.text
+  if (value.kind === 'grid') return `${value.total} rows`
   const rest = value.more ? ['…'] : []
   if (value.kind === 'object' && value.type === 'entry') return value.entries.map(([, half]) => textOf(half)).join(': ')
   if (value.kind !== 'list') return value.kind === 'object' && value.type !== 'object' ? value.type : `{${[...value.entries.map(([key, item]) => `${quoted(key)}: ${textOf(item)}`), ...rest].join(', ')}}`

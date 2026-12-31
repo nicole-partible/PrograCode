@@ -6,6 +6,7 @@ import type { Line } from './line'
 import { counting, during, each, range } from './repeat'
 import type { Scene, Sketch } from './scene'
 import { blank, show, showValue } from './show'
+import { sqlSketch } from './sql'
 import { append, change, empty, growing, increment, item, list, lookup, object, pointer, put, set, space, store, text } from './store'
 
 /** One drawing for each syntax. The same idea gets the same drawing in every language. */
@@ -26,6 +27,7 @@ const sketches: Record<string, Sketch> = {
 
 /** These words mean something else in another language. */
 function sketchFor({ language, kind }: Line): Sketch | undefined {
+  if (language === 'sql') return sqlSketch
   if (kind === 'for') return language === 'python' ? each : counting
   if (kind === 'ask') return language === 'javascript' ? input : scan
   if (kind === 'ask-number') return language === 'javascript' || language === 'python' ? inputNumber : readNumber
