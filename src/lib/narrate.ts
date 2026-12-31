@@ -49,7 +49,7 @@ export function narrate(step: Step, meaning: Meaning | undefined, truth = { yes:
   }
 
   if (step.value !== null && stages.length && stages.at(-1) !== step.value) stages.push(step.value)
-  return { text: meaning?.text ?? ['Run this line.'], stages: stages.length > 1 ? stages : [] }
+  return { text: [...(meaning?.text ?? ['Run this line.']), ...(step.told ? [` ${step.told}`] : [])], stages: stages.length > 1 ? stages : [] }
 }
 
 function loopItems(step: Step, meaning: Meaning): Narration['items'] {
@@ -64,6 +64,7 @@ function loopItems(step: Step, meaning: Meaning): Narration['items'] {
 export function textOf(value: Value): string {
   if (value.kind === 'atom') return value.text
   if (value.kind === 'list') return `[${value.items.map(textOf).join(', ')}${value.more ? ', …' : ''}]`
+  if (value.kind === 'grid') return `${value.total} rows`
   if (value.kind === 'dict') return `{${value.entries.map(([key, item]) => `${key}: ${textOf(item)}`).join(', ')}}`
   return value.type
 }

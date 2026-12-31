@@ -2,6 +2,7 @@ import type { Language, LanguageId } from '../languages/types'
 import type { Seg } from '../lib/meaning'
 import { matchShape, type PartState, type Shape } from '../lib/shapes'
 import { type Facts, guideFacts } from './facts'
+import type { Stage } from './sql/stage'
 import { closed } from './words'
 
 export interface Piece {
@@ -30,6 +31,8 @@ export interface Line extends Facts {
   says: Seg[][]
   /** Whether there’s more to type before it means anything. */
   isUnfinished: boolean
+  /** What a line of SQL did to its table, step by step. Without it, the guide’s own example is used. */
+  stages?: Stage[]
 }
 
 /** What the learner has typed, and what’s known about it. */
@@ -52,7 +55,7 @@ export function exampleOf(language: Language, wanted: Shape): { shape: Shape; pa
   const guide = language.shapes.find((each) => each.id === id) ?? wanted
   // The guide says `new List<Type>()`, but its example needs the piece to be `new List<string>()`.
   const fitting = language.detectShape([guide.example], 0)
-  const shape = fitting?.id === id ? fitting : guide
+  const shape = fitting?.id === id && !guide.anyCase ? fitting : guide
   return { shape, parts: matchShape(shape, guide.example, language.comment).parts }
 }
 
@@ -120,3 +123,23 @@ export const say = (words: TemplateStringsArray, ...filled: (string | number | {
     const next = filled[index]
     return [...(text ? [text] : []), ...(next === undefined ? [] : [typeof next === 'object' ? next.words : { code: String(next) }])]
   })
+
+/** Takes a meaning apart into sentences. Dots inside code don’t count. */
+export function sentencesOf(text: Seg[]): Seg[][] {
+  const all: Seg[][] = [[]]
+  for (const seg of text) {
+    if (typeof seg !== 'string') {
+      all.at(-1)!.push(seg)
+      continue
+    }
+    const [first = '', ...more] = seg.split(/(?<=[.?!…])\s+/)
+    if (first) all.at(-1)!.push(first)
+    for (const each of more) all.push(each ? [each] : [])
+  }
+  return all.filter((sentence) => sentence.length).map((sentence) => {
+    const last = sentence.at(-1)!
+    if (typeof last !== 'string') return [...sentence, '.']
+    const end = last.replace(/\s*[:,;]?\s*$/, '')
+    return [...sentence.slice(0, -1), /[.?!…]$/.test(end) ? end : `${end}.`]
+  })
+}

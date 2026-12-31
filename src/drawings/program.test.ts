@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { languageById, languages } from '../languages'
 import type { LanguageId } from '../languages/types'
 import { draw, stuck, words } from './checks'
-import { readProgram, sentencesOf } from './program'
+import { sentencesOf } from './line'
+import { readProgram } from './program'
 
 // Drawing everything takes a while on a slow computer.
 vi.setConfig({ testTimeout: 30_000 })
@@ -16,6 +17,34 @@ const says = (id: string, code: string, line = 1) => words(open(id, code).draw(l
 
 /** Each line of a program, with the title of its drawing. `''` for lines that go with the one above, or that show nothing. */
 const programs: Record<LanguageId, [line: string, title: string][]> = {
+  sql: [
+    ['-- My fruit', 'Leave a note'],
+    ['-- and more', ''],
+    ['CREATE TABLE fruits (', 'Make a table'],
+    ['    id INTEGER PRIMARY KEY,', 'Number every row'],
+    ['    name VARCHAR(20) NOT NULL,', 'Add a column'],
+    ['    price INTEGER,', 'Add a column'],
+    ['    CHECK (price > 0)', 'A rule for the table'],
+    [');', ''],
+    ['INSERT INTO fruits (name, price)', 'Add rows to a table'],
+    ["VALUES ('Apple', 3),", 'The values of a row'],
+    ["    ('Mango', 5);", 'One more row'],
+    ['CREATE VIEW cheap AS', 'Save a question'],
+    ['SELECT name FROM fruits', 'Ask for some rows'],
+    ['WHERE price < 5;', 'Keep only some rows'],
+    ['SELECT name,', 'Choose the columns'],
+    ['    price * 2 AS twice', 'Show one more column'],
+    ['FROM fruits', 'Pick the table'],
+    ['WHERE price IN (', 'Any of these'],
+    ['    3, 5', ''],
+    [') ORDER BY 2;', 'Put the rows in order'],
+    ['SELECT name FROM pets', 'Ask for some rows'],
+    ['UNION', 'Put two answers together'],
+    ['SELECT name FROM owners;', 'Ask for some rows'],
+    ['ALTER TABLE fruits RENAME TO food;', 'Store something'],
+    ['BEGIN;', 'Changes that go together'],
+    ['DROP TABLE food;', 'Throw a table away'],
+  ],
   python: [
     ['# Ana’s pets', 'Leave a note'],
     ['from math import sqrt', 'Bring in a toolkit'],

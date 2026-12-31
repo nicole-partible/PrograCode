@@ -6,6 +6,7 @@ import { callsFor, type Extra } from './calls'
 import type { Found } from './found'
 import { likelyAnswers } from './likely'
 import { readProgram } from './program'
+import { trySql } from './sql/program'
 import { isName, isNumber } from './words'
 
 /* Runs the learner’s program quietly, to find out what each name holds. Someone who’s still typing has lines that can’t run, and nobody answers its questions. */
@@ -77,6 +78,7 @@ function sourceOf(lines: string[], { at, calls, main: [start, end] }: Extra) {
 }
 
 export async function tryOut(language: Language, typed: string[], meanings: Meaning[], run: Run): Promise<Found | null> {
+  if (language.id === 'sql') return trySql(typed, run)
   if (!typed.some((line) => line.trim())) return null
   const program = readProgram(language, typed, meanings)
   const lines = [...typed, ...closersFor(typed, language)]

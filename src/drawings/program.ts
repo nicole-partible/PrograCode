@@ -5,9 +5,10 @@ import { matchShape, type Part, type PartState, type Shape, withoutNote } from '
 import { sceneFor } from '.'
 import { factsAt } from './facts'
 import type { Found } from './found'
-import { exampleOf, type Line, readLine, say } from './line'
+import { exampleOf, type Line, readLine, say, sentencesOf } from './line'
 import { anyBox, aNote, kindOf, shapeToDraw, wordsOnly } from './others'
 import type { Scene } from './scene'
+import { readSql } from './sql/program'
 
 /* A whole program, cut into the lines that have something to show. Lines are counted from 0. */
 
@@ -188,26 +189,6 @@ export function exampleProgram(language: Language, wanted: Shape): Program {
   return { lines: [0], ownerOf: () => 0, stepsOf: () => scene.beats.length, draw: () => ({ shape, parts, line, scene }) }
 }
 
-/** Takes a meaning apart into sentences. Dots inside code don’t count. */
-export function sentencesOf(text: Seg[]): Seg[][] {
-  const all: Seg[][] = [[]]
-  for (const seg of text) {
-    if (typeof seg !== 'string') {
-      all.at(-1)!.push(seg)
-      continue
-    }
-    const [first = '', ...more] = seg.split(/(?<=[.?!…])\s+/)
-    if (first) all.at(-1)!.push(first)
-    for (const each of more) all.push(each ? [each] : [])
-  }
-  return all.filter((sentence) => sentence.length).map((sentence) => {
-    const last = sentence.at(-1)!
-    if (typeof last !== 'string') return [...sentence, '.']
-    const end = last.replace(/\s*[:,;]?\s*$/, '')
-    return [...sentence.slice(0, -1), /[.?!…]$/.test(end) ? end : `${end}.`]
-  })
-}
-
 const isFixed = (part: Part | undefined, text: string) => !!part && 'fixed' in part && part.fixed.trim() === text
 
 /** Lines a shape up with a whole line. What’s only missing at the end is left out of the shape. */
@@ -226,6 +207,7 @@ function fitted(shape: Shape, text: string, comment: string, isTyped: boolean): 
 
 /** `found` is what trying the program told. Without it, only what the code itself says is known. */
 export function readProgram(language: Language, lines: string[], meanings: Meaning[], found: Found | null = null): Program {
+  if (language.id === 'sql') return readSql(language, lines, meanings, found)
   const statements = statementsOf(language, lines, meanings)
   const byLine = new Map(statements.map((statement) => [statement.from, statement]))
   const owners = new Map<number, number>()

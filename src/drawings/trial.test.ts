@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadPyodide } from 'pyodide'
+import initSqlJs from 'sql.js'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { languageById, languages } from '../languages'
 import { dialects } from '../languages/clike/dialects'
 import { runProgram as runCLike } from '../languages/clike/run'
 import { runProgram as runJavaScript } from '../languages/javascript/run'
+import { runProgram as runSql } from '../languages/sql/run'
 import type { LanguageId } from '../languages/types'
 import type { Limits } from '../runner/recorder'
 import type { RunResult } from '../runner/types'
@@ -16,6 +18,7 @@ import { tryOut } from './trial'
 // Drawing everything takes a while on a slow computer.
 vi.setConfig({ testTimeout: 30_000 })
 
+const SQL = await initSqlJs()
 let python: (source: string, inputs: string, seed: number, limits: string) => string
 
 beforeAll(async () => {
@@ -27,6 +30,7 @@ beforeAll(async () => {
 /** What the background worker does. */
 async function run(id: LanguageId, source: string, limits: Limits): Promise<RunResult> {
   if (id === 'python') return JSON.parse(python(source, '[]', 1, JSON.stringify(limits)))
+  if (id === 'sql') return runSql(SQL, source, limits)
   return id === 'javascript' ? runJavaScript(source, [], 1, limits) : runCLike(source, dialects[id], [], 1, limits)
 }
 

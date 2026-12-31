@@ -287,7 +287,7 @@ export const toolkit: Sketch = (line) => {
   const comesAlong = name in tools || /^(java|System)\b/.test(name)
   return {
     beats: [
-      { on: ['toolkit'], say: /^\.|\.h$/.test(name) && !comesAlong ? say`${name} is another file, with code you can use here.` : comesAlong ? say`${name} is a toolbox that comes with ${plain({ python: 'Python', javascript: 'JavaScript', java: 'Java', c: 'C', cpp: 'C++', csharp: 'C#' }[line.language])}.` : say`${name} is a toolbox: code that somebody has already written.` },
+      { on: ['toolkit'], say: /^\.|\.h$/.test(name) && !comesAlong ? say`${name} is another file, with code you can use here.` : comesAlong ? say`${name} is a toolbox that comes with ${plain({ python: 'Python', javascript: 'JavaScript', java: 'Java', c: 'C', cpp: 'C++', csharp: 'C#', sql: 'SQL' }[line.language])}.` : say`${name} is a toolbox: code that somebody has already written.` },
       { on: [0], say: say`${line.lead === 'from' ? 'import' : line.lead || 'import'} opens it for your program.` },
       { on: [on], say: !isKnown ? ['Now you can use what’s in it.'] : on === 'toolkit' ? ['Now you can use what’s in it, like ', ...listed(inside), '.'] : on === 'short' ? ['You use its short name from now on, like ', ...listed(inside), '.'] : ['Now you can use ', ...listed(every), '.'] },
     ],

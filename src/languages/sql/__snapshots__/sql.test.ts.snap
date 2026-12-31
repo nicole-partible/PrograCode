@@ -1,0 +1,98 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`SQL runs > Add up a list 1`] = `
+"total
+-----
+72.25
+
+how_many
+--------
+       8
+
+dearest
+-------
+   24.5
+"
+`;
+
+exports[`SQL runs > Change rows and take some out 1`] = `
+"name     | price | stock
+---------+-------+------
+Pen      |     2 |   200
+Notebook |  3.25 |   120
+Mug      |     6 |    45
+Pan      |  24.5 |    12
+Puzzle   |  9.75 |    30
+Spade    | 11.25 |    18
+Seeds    |     2 |    95
+"
+`;
+
+exports[`SQL runs > Count each kind 1`] = `
+"kind | how_many
+-----+---------
+dog  |        3
+cat  |        2
+"
+`;
+
+exports[`SQL runs > Find the right rows 1`] = `
+"title          | year
+---------------+-----
+Two Left Shoes | 2018
+Paper Boats    | 2016
+
+country
+-------
+Spain
+Japan
+"
+`;
+
+exports[`SQL runs > Make a table and ask it 1`] = `
+"name  | price
+------+------
+Mango |     5
+Apple |     3
+"
+`;
+
+exports[`SQL runs > Match two tables 1`] = `
+"name  | owner
+------+------
+Rex   | Ana
+Milo  | Ana
+Kiwi  | Ben
+Luna  | Ben
+Bella | Cara
+Coco  | Cara
+
+name | owner
+-----+------
+Nemo | NULL
+"
+`;
+
+exports[`SQL runs > Pass or try again 1`] = `
+"name | score | result
+-----+-------+------------
+Ana  |    91 | Excellent!
+Ben  |    78 | You passed.
+Cara |    85 | You passed.
+Dan  |    64 | You passed.
+Ella |    97 | Excellent!
+Finn |    72 | You passed.
+Gia  |    88 | You passed.
+Hugo |    59 | Try again.
+Iris |    93 | Excellent!
+"
+`;
+
+exports[`SQL runs > Use a practice table 1`] = `
+"name | city   | score
+-----+--------+------
+Ella | Baguio |    97
+Iris | Davao  |    93
+Ana  | Manila |    91
+"
+`;
