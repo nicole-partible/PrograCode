@@ -788,17 +788,17 @@ button.line-link:hover:not(:disabled) {
 
 .tabs {
   display: flex;
-  gap: 1.5rem;
-  padding: 0 1rem;
   border-bottom: 1px solid var(--rule);
+  background: var(--shade);
 }
 
 .tabs button,
 .tabs button:hover:not(:disabled) {
   min-height: 2.5rem;
   margin-bottom: -1px;
-  padding: 0.25rem 0;
+  padding: 0.25rem 1rem;
   border: 0;
+  border-right: 1px solid var(--rule);
   border-bottom: 2px solid transparent;
   border-radius: 0;
   background: transparent;
@@ -809,10 +809,23 @@ button.line-link:hover:not(:disabled) {
   color: var(--ink);
 }
 
-.tabs button[aria-selected='true'] {
+/* The open one has the same background as what’s below it. */
+.tabs button[aria-selected='true'],
+.tabs button[aria-selected='true']:hover:not(:disabled) {
   border-bottom-color: var(--accent);
+  background: var(--paper);
   color: var(--ink);
   font-weight: 600;
+}
+
+/* Keeps room for the bold letters, so the lines between the tabs stay where they are. */
+.tabs button::after {
+  content: attr(data-label);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
 }
 
 .tabs button:focus-visible {
@@ -1946,6 +1959,16 @@ kbd {
   .actions {
     flex: none;
   }
+
+  .tabs button,
+  .tabs button:hover:not(:disabled) {
+    flex: 1 1 auto;
+    padding-inline: 0.4rem;
+  }
+
+  .tabs button:last-child {
+    border-right: 0;
+  }
 }
 
 /* Small screens: write on top, see below */
@@ -2041,11 +2064,6 @@ kbd {
   /* Room for two lines, so the drawing stays where it is when there’s less to say. */
   .stage-about {
     min-height: 3rem;
-  }
-
-  .tabs {
-    justify-content: space-between;
-    gap: 0.5rem;
   }
 
   .tabs button {
